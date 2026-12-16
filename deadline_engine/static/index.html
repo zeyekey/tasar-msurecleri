@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tebligat Süre Hesaplama · Tebligat Süre Asistanı (Demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23123a63%22/%3E%3Ctext x=%2216%22 y=%2221%22 font-size=%2213%22 font-family=%22sans-serif%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3ETS%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="inner">
+    <a class="site-name" href="/">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></a>
+    <nav aria-label="Menü">
+      <a href="/" aria-current="page">Süre hesapla</a>
+      <a href="/adli-yardim">Adli yardım</a>
+    </nav>
+    <button class="prefs" id="open-prefs" type="button">Aa Okuma ayarı</button>
+  </div>
+</header>
+
+<main>
+  <nav class="crumbs" aria-label="Konum">
+    <ol><li><a href="/">Ana Sayfa</a></li><li>Hizmetler</li><li aria-current="page">Tebligat Süre Hesaplama</li></ol>
+  </nav>
+
+  <div class="page-title">
+    <span class="icon" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 15h3"/></svg>
+    </span>
+    <div>
+      <h1>Tebligat Süre Hesaplama</h1>
+      <p>Ödeme emri ve hukuk mahkemesi kararlarında itiraz / istinaf için son günü öğrenin.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <ol class="stepper" aria-label="Adımlar">
+      <li id="s1" class="on"><span>Okuma ayarı</span></li>
+      <li id="s2"><span>Bilgileri doğrula</span></li>
+      <li id="s3"><span>Sonuç</span></li>
+    </ol>
+
+    <!-- Step 1: simple reading preference -->
+    <section class="card" id="step1">
+      <h2>Sayfayı size göre ayarlayalım</h2>
+      <p class="lead">İsterseniz bu adımı atlayıp doğrudan başlayabilirsiniz.</p>
+      <div id="prefs-slot"></div>
+      <p class="muted" style="margin:0">Girdiğiniz bilgiler kaydedilmez. Bu araç hukuki görüş vermez, avukatın yerini tutmaz.</p>
+      <div class="buttons">
+        <button class="btn" id="go2" type="button">Başla</button>
+        <button class="btn secondary" id="example-1" type="button">Örnek sonucu göster</button>
+      </div>
+    </section>
+
+    <!-- Step 2: document fields -->
+    <form class="card" id="step2" hidden novalidate>
+      <p class="lead">Belgenize bakarak seçin. Emin değilseniz "Emin değilim" deyin.
+        Belgeniz yanınızda değil mi? <button class="linklike" id="example-2" type="button">Kurgusal bir örnekle deneyin</button>.</p>
+
+      <fieldset>
+        <legend>Belgenin başlığında ne yazıyor?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="document_type" value="GENERAL_PAYMENT_ORDER"> Ödeme emri</label>
+          <label class="choice"><input type="radio" name="document_type" value="BILL_PAYMENT_ORDER"><span>Ödeme emri <small>Çek, senet veya poliçeye dayalı (kambiyo)</small></span></label>
+          <label class="choice"><input type="radio" name="document_type" value="CIVIL_JUDGMENT"><span>Mahkeme kararı <small>Hukuk mahkemesi, gerekçeli karar</small></span></label>
+          <label class="choice"><input type="radio" name="document_type" value="OUT_OF_SCOPE"> Başka bir belge</label>
+          <label class="choice"><input type="radio" name="document_type" value="UNKNOWN"> Emin değilim</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Belge size nasıl ulaştı?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="notification_method" value="STANDARD"> Elden teslim edildi</label>
+          <label class="choice"><input type="radio" name="notification_method" value="ELECTRONIC"> e-Tebligat ile geldi</label>
+          <label class="choice"><input type="radio" name="notification_method" value="DOOR_AFFIX"><span>Kapıya ihbarname yapıştırıldı <small>Belge muhtara bırakıldı</small></span></label>
+          <label class="choice"><input type="radio" name="notification_method" value="UNKNOWN"> Emin değilim</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend id="event_label">Hangi tarihte?</legend>
+        <p class="hint" id="event_hint">Önce belgenin nasıl ulaştığını seçin.</p>
+        <input type="date" id="event_date" aria-labelledby="event_label">
+        <label class="check"><input type="checkbox" id="no_event"> Bu tarihi bilmiyorum</label>
+      </fieldset>
+
+      <details class="more">
+        <summary>Belgede başka tarih var mı? Özel bir durum var mı?</summary>
+        <div>
+          <label class="field" for="issue_date">Düzenleme tarihi</label>
+          <p class="hint">Belgenin yazıldığı gün. Süreyi başlatmaz; karışmasın diye ayrı soruyoruz.</p>
+          <input type="date" id="issue_date">
+          <div id="read_wrap" hidden style="margin-top:14px">
+            <label class="field" for="read_date">e-Tebligatı açtığınız gün</label>
+            <p class="hint">Hesabı değiştirmez.</p>
+            <input type="date" id="read_date">
+          </div>
+          <label class="check" style="margin-top:16px"><input type="checkbox" id="irregular"> Tebligatın usulüne uygun yapılmadığından şüpheleniyorum</label>
+          <label class="check"><input type="checkbox" id="strategy"> Ne yapmam gerektiğine dair tavsiye istiyorum</label>
+        </div>
+      </details>
+
+      <label class="check confirm"><input type="checkbox" id="confirmed"> <span><b>Bilgileri belgemle karşılaştırdım, doğru.</b></span></label>
+
+      <div class="buttons">
+        <button class="btn secondary" type="button" id="back1">‹ Geri</button>
+        <button class="btn" type="submit">Son günü hesapla ›</button>
+      </div>
+    </form>
+
+    <!-- Step 3: result -->
+    <section id="step3" hidden>
+      <div id="result" aria-live="polite"></div>
+      <div class="step-actions">
+        <button class="btn secondary" type="button" id="edit">‹ Bilgileri düzelt</button>
+        <button class="btn secondary right" type="button" id="restart">Yeni belge</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Presenter tools: visible only when the address ends with ?demo -->
+  <section class="card demo" id="demo" hidden>
+    <b>Demo ayarları</b>
+    <p style="margin:6px 0"><label for="today">"Bugün" olarak kullanılacak tarih:</label> <input type="date" id="today"></p>
+    <div class="scen" id="scenarios"></div>
+  </section>
+</main>
+
+<footer>ESOGÜ Bilgisayar Mühendisliği · Tasarım Süreçleri 2026–2027 · Kurgusal verilerle çalışan demo</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

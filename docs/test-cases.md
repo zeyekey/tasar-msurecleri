@@ -67,6 +67,36 @@ a calendar before the code was run. Run all tests with `python -m pytest -v`.
 | T-54 | 3.2.5 | A field marked `missing` cannot carry a value |
 | T-55 | FOG-07 | Deleting a session deletes its fields |
 
+## Integration tests: web interface (`tests/test_web.py`)
+
+| ID | Requirement | Check |
+|---|---|---|
+| T-60 | – | The page loads; responses are not cached (`Cache-Control: no-store`) |
+| T-61 | SG-SÜR-02 | `/api/calculate` returns the same last day as T-01 (14.12.2026) and legal aid info |
+| T-62 | FG-07 | Without confirmation the API returns NEEDS_INPUT and no date |
+| T-63 | FG-11 | `/api/ics` returns a calendar file for 14.12.2026 |
+| T-64 | FG-08 | `/api/ics` refuses (409) when no date is shown |
+| T-65 | – | Malformed input (not JSON, unknown type, wrong date format, wrong field type) → 400, no crash |
+| T-66 | FOG-11 | The demo server binds to 127.0.0.1 only |
+| T-67 | – | Legal aid page, CSS and JS are served with the right content type |
+| T-68 | FOG-11 | Paths outside the allow-list (including `../` attempts) return 404 |
+| T-69 | FG-12 | `/api/legal-aid` returns the office stored in the database |
+| T-70 | FOG-07 | Without `--db` the server writes no file and answers 8 parallel requests correctly |
+| T-71 | – | A database path that cannot be created gives a readable error instead of a traceback |
+
+## Manual checks of the web page (browser)
+
+| Check | Expected |
+|---|---|
+| Age range 60+ | Text size switches to "Çok büyük"; root font size 23 px |
+| Age range 40–59 | "Büyük"; 20 px; kept after reload |
+| High contrast | Black background, yellow text, header text readable |
+| "Örnek sonucu göster" | Result for a delivery yesterday; on 16.12.2026: 22.12.2026, 6 days, yellow |
+| T-07 with today 14.07.2026 | 07.09.2026, 55 days, green "Zamanınız var" |
+| T-01 with today 12.12.2026 | 14.12.2026, 2 days, red "Süre çok az" |
+| `/?demo` vs `/` | Presenter panel only with `?demo` |
+| Mobile width (390 px) | One column, no horizontal scrolling |
+
 ## Not covered by automated tests
 
 - OCR and language-model extraction (FG-01..FG-05): measured separately in the analysis trial.

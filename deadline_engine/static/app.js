@@ -1,0 +1,395 @@
+// Shared script for the demo site. Server data is rendered with textContent only
+// (never innerHTML). Nothing the user enters about the document is stored; only the
+// display preference (text size, contrast) is kept in this browser.
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  function el(tag, props = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k) n.append(typeof k === "string" ? document.createTextNode(k) : k);
+    return n;
+  }
+  const postJson = (path, body) =>
+    fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  // "2026-12-22" -> "22 Aralık 2026": read naturally instead of digit by digit.
+  const spokenDate = (isoDate) => {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    return `${d} ${MONTHS[m - 1]} ${y}`;
+  };
+  const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+  // ================================================= reading preferences (FOG-02)
+  const SIZES = [["m", "Normal", "1.1rem"], ["l", "Büyük", "1.45rem"], ["xl", "Çok büyük", "1.8rem"]];
+  const AGE_TO_SIZE = { "18-39": "m", "40-59": "l", "60+": "xl", none: "m" };
+  const prefs = (() => {
+    try { return { size: "m", contrast: false, ...JSON.parse(localStorage.getItem("prefs") || "{}") }; }
+    catch { return { size: "m", contrast: false }; }
+  })();
+  function applyPrefs() {
+    // Text size is set on <html> because every rem size is relative to the root font size.
+    document.documentElement.classList.remove("size-l", "size-xl");
+    if (prefs.size !== "m") document.documentElement.classList.add("size-" + prefs.size);
+    document.body.classList.toggle("contrast", !!prefs.contrast);
+    try { localStorage.setItem("prefs", JSON.stringify(prefs)); } catch { /* storage unavailable */ }
+  }
+  applyPrefs();
+
+  // ================================================= read-aloud voice (FG-13)
+  // The browser's own voices are used; text never leaves the computer. Quality depends on
+  // the browser and operating system: Edge on Windows offers natural Turkish voices.
+  const hasSpeech = "speechSynthesis" in window;
+  function turkishVoices() {
+    if (!hasSpeech) return [];
+    return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("tr"));
+  }
+  function voiceScore(v) {
+    const n = v.name.toLowerCase();
+    return (n.includes("natural") ? 100 : 0) + (n.includes("online") ? 40 : 0)
+      + (n.includes("google") ? 30 : 0) + (v.localService ? 0 : 10);
+  }
+  function bestVoice() {
+    const voices = turkishVoices();
+    const chosen = voices.find((v) => v.name === prefs.voice);
+    if (chosen) return chosen;
+    return voices.sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null;
+  }
+  function speak(text) {
+    if (!hasSpeech || !text) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = bestVoice();
+    if (v) u.voice = v;
+    u.lang = "tr-TR";
+    u.rate = prefs.rate || 0.9;
+    u.pitch = 1;
+    speechSynthesis.speak(u);
+  }
+
+  function buildPrefs(slot) {
+    if (!slot) return;
+    // Age range: optional, only used here to suggest a text size. Never sent or stored.
+    const age = el("fieldset", {}, el("legend", { text: "Yaş aralığınız (isteğe bağlı)" }),
+      el("p", { class: "hint", text: "Yalnızca yazı boyutu önermek için soruyoruz. Kaydedilmez, gönderilmez." }));
+    const ageRow = el("div", { class: "choices row4" });
+    for (const [val, label] of [["18-39", "18–39"], ["40-59", "40–59"], ["60+", "60 ve üzeri"], ["none", "Söylemek istemiyorum"]]) {
+      const input = el("input", { type: "radio", name: "age", value: val });
+      input.addEventListener("change", () => { prefs.size = AGE_TO_SIZE[val]; syncSize(); applyPrefs(); });
+      ageRow.append(el("label", { class: "choice center" }, input, el("span", { text: label })));
+    }
+    age.append(ageRow);
+
+    const size = el("fieldset", {}, el("legend", { text: "Yazı boyutu" }));
+    const sizeRow = el("div", { class: "choices row3" });
+    for (const [val, label, px] of SIZES) {
+      const input = el("input", { type: "radio", name: "size", value: val });
+      input.addEventListener("change", () => { prefs.size = val; applyPrefs(); });
+      sizeRow.append(el("label", { class: "choice center" }, input,
+        el("span", { class: "sample", style: `font-size:${px}`, text: "Aa" }), el("span", { text: label })));
+    }
+    size.append(sizeRow);
+
+    const contrastInput = el("input", { type: "checkbox", id: "contrast" });
+    contrastInput.checked = !!prefs.contrast;
+    contrastInput.addEventListener("change", () => { prefs.contrast = contrastInput.checked; applyPrefs(); });
+    const contrast = el("label", { class: "check" }, contrastInput, el("span", { text: "Yüksek kontrast (siyah zemin, sarı yazı)" }));
+
+    const voice = el("details", { class: "more" }, el("summary", { text: "Sesli okuma ayarı" }));
+    const voiceBody = el("div");
+    voice.append(voiceBody);
+    if (!hasSpeech) {
+      voiceBody.append(el("p", { class: "hint", text: "Tarayıcınız sesli okumayı desteklemiyor." }));
+    } else {
+      const select = el("select", { id: "voice", class: "select" });
+      const rate = el("select", { id: "rate", class: "select" });
+      for (const [val, label] of [["0.8", "Yavaş"], ["0.9", "Normal"], ["1.05", "Hızlı"]]) {
+        const o = el("option", { value: val, text: label });
+        if (Number(val) === (prefs.rate || 0.9)) o.selected = true;
+        rate.append(o);
+      }
+      const fill = () => {
+        const voices = turkishVoices().sort((a, b) => voiceScore(b) - voiceScore(a));
+        const current = bestVoice();
+        select.replaceChildren(...voices.map((v) => {
+          const o = el("option", { value: v.name, text: v.name.replace(/^Microsoft /, "") });
+          if (current && v.name === current.name) o.selected = true;
+          return o;
+        }));
+        if (!voices.length) select.append(el("option", { value: "", text: "Türkçe ses bulunamadı" }));
+      };
+      fill();
+      speechSynthesis.addEventListener("voiceschanged", fill);
+      select.addEventListener("change", () => { prefs.voice = select.value; applyPrefs(); });
+      rate.addEventListener("change", () => { prefs.rate = Number(rate.value); applyPrefs(); });
+      const test = el("button", { class: "btn secondary", type: "button", text: "Dinle" });
+      test.onclick = () => speak("Merhaba. Belgenizdeki süreyi birlikte bulalım. Son gün, yirmi iki Aralık.");
+      voiceBody.append(
+        el("p", { class: "hint", text: "En doğal ses otomatik seçilir. Farklı bir ses deneyebilirsiniz." }),
+        el("div", { class: "voice-row" },
+          el("label", { class: "sr", for: "voice", text: "Ses" }), select,
+          el("label", { class: "sr", for: "rate", text: "Hız" }), rate, test));
+    }
+
+    slot.replaceChildren(age, size, contrast, voice);
+    function syncSize() { sizeRow.querySelectorAll("input").forEach((i) => { i.checked = i.value === prefs.size; }); }
+    syncSize();
+  }
+  buildPrefs($("prefs-slot"));
+
+  // ================================================= legal aid contact (FG-12)
+  function aidContact(aid) {
+    const box = el("div");
+    box.append(el("p", {}, el("b", { text: aid.name })));
+    if (aid.location) box.append(el("p", {}, el("b", { text: "Büro yeri: " }), aid.location));
+    if (aid.address) box.append(el("p", {}, el("b", { text: "Baro adresi: " }), aid.address));
+    if (aid.phone) box.append(el("p", {}, el("b", { text: "Telefon: " }),
+      el("a", { href: "tel:" + aid.phone.replace(/\s/g, ""), text: aid.phone })));
+    if (aid.email) box.append(el("p", {}, el("b", { text: "E-posta: " }),
+      el("a", { href: "mailto:" + aid.email, text: aid.email })));
+    if (aid.url) box.append(el("p", {}, el("a", { href: aid.url, target: "_blank", rel: "noopener", text: "Baronun Adli Yardım Bürosu sayfası" })));
+    return box;
+  }
+  if ($("aid-contact")) {
+    fetch("/api/legal-aid").then((r) => r.json())
+      .then((aid) => $("aid-contact").replaceChildren(aid.name ? aidContact(aid) : el("p", { text: "Bilgi bulunamadı." })))
+      .catch(() => $("aid-contact").replaceChildren(el("p", { text: "Bilgiler yüklenemedi." })));
+  }
+
+  // Legal aid page: header button opens the preference card.
+  const prefsCard = $("prefs-card");
+  if (prefsCard) {
+    $("open-prefs").onclick = () => { prefsCard.hidden = false; prefsCard.scrollIntoView({ behavior: "smooth" }); };
+    $("close-prefs").onclick = () => { prefsCard.hidden = true; };
+  }
+
+  // ================================================= calculator page
+  const form = $("step2");
+  if (!form) return;
+
+  function show(step) {
+    for (const n of [1, 2, 3]) {
+      $("step" + n).hidden = n !== step;
+      $("s" + n).classList.toggle("on", n === step);
+      $("s" + n).classList.toggle("done", n < step);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("open-prefs").onclick = () => show(1);
+  $("go2").onclick = () => show(2);
+  $("back1").onclick = () => show(1);
+  $("edit").onclick = () => show(2);
+  $("restart").onclick = () => { resetForm(); show(2); };
+
+  const methodText = {
+    STANDARD: ["Belge size hangi gün teslim edildi?", "Size veya evdeki birine verildiği gün."],
+    ELECTRONIC: ["Belge e-Tebligat adresinize hangi gün geldi?", "Geldiği gün; açtığınız gün değil."],
+    DOOR_AFFIX: ["İhbarname kapıya hangi gün yapıştırıldı?", "İhbarnamede yazan gün; muhtardan aldığınız gün değil."],
+    UNKNOWN: ["Hangi tarihte?", "Belgenin nasıl ulaştığı belli değilse son gün hesaplanmaz."],
+  };
+  function updateMethod() {
+    const m = form.notification_method.value;
+    const [label, hint] = methodText[m] || ["Hangi tarihte?", "Önce belgenin nasıl ulaştığını seçin."];
+    $("event_label").textContent = label;
+    $("event_hint").textContent = hint;
+    $("read_wrap").hidden = m !== "ELECTRONIC";
+  }
+  form.addEventListener("change", (e) => {
+    if (e.target.name === "notification_method") updateMethod();
+    if (e.target.id === "no_event") $("event_date").disabled = e.target.checked;
+  });
+  function resetForm() {
+    form.reset();
+    $("event_date").disabled = false;
+    isExample = false;
+    updateMethod();
+  }
+
+  $("today").value = iso(new Date());
+  let yearReconfirmed = false;
+  let isExample = false;
+
+  function payload() {
+    return {
+      document_type: form.document_type.value || "UNKNOWN",
+      notification_method: form.notification_method.value || "UNKNOWN",
+      event_date: $("no_event").checked ? null : ($("event_date").value || null),
+      issue_date: $("issue_date").value || null,
+      read_date: $("read_wrap").hidden ? null : ($("read_date").value || null),
+      user_confirmed: $("confirmed").checked,
+      year_reconfirmed: yearReconfirmed,
+      irregular_notification_suspected: $("irregular").checked,
+      user_asks_strategy: $("strategy").checked,
+      today: $("today").value || null,
+    };
+  }
+
+  async function calculate() {
+    try {
+      const res = await postJson("/api/calculate", payload());
+      const data = await res.json();
+      if (res.ok) render(data); else renderMessage("NEEDS_INPUT", "Bir sorun oluştu", data.error || "İstek işlenemedi.");
+    } catch {
+      renderMessage("NEEDS_INPUT", "Sunucuya ulaşılamadı", "Uygulamanın çalıştığından emin olun.");
+    }
+    show(3);
+  }
+  form.addEventListener("submit", (e) => { e.preventDefault(); calculate(); });
+
+  // ------------------------------------------------- example case (fictional)
+  // A general payment order delivered yesterday: always gives a working result.
+  function loadExample() {
+    resetForm();
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    form.document_type.value = "GENERAL_PAYMENT_ORDER";
+    form.notification_method.value = "STANDARD";
+    updateMethod();
+    $("event_date").value = iso(yesterday);
+    $("today").value = iso(new Date());
+    $("confirmed").checked = true;
+    isExample = true;
+    calculate();
+  }
+  for (const slotId of ["example-1", "example-2"]) {
+    const slot = $(slotId);
+    if (slot) slot.onclick = loadExample;
+  }
+
+  // ------------------------------------------------- rendering
+  const titles = {
+    OK: "Son gün",
+    NEEDS_INPUT: "Hesap için bilgi eksik",
+    NEW_IMAGE_REQUIRED: "Belge okunamadı",
+    REFER: "Bu durumda son gün göstermiyoruz",
+  };
+  const methodLabel = { STANDARD: "elden teslim", ELECTRONIC: "e-Tebligat", DOOR_AFFIX: "kapıya yapıştırma" };
+  let speech = "";
+
+  function speakButton() {
+    const b = el("button", { class: "btn secondary", type: "button", text: "Sesli oku" });
+    if (!hasSpeech) { b.disabled = true; return b; }
+    b.onclick = () => speak(speech);
+    return b;
+  }
+
+  const heads = {
+    OK: ["✓", "Son gün hesaplandı"],
+    NEEDS_INPUT: ["!", "Hesap için bilgi eksik"],
+    NEW_IMAGE_REQUIRED: ["!", "Belge okunamadı"],
+    REFER: ["i", "Bu durumda son gün gösterilmiyor"],
+  };
+
+  function frame(status, title, dot) {
+    const box = $("result");
+    box.className = "st-" + status;
+    const body = el("div", { class: "result-body" });
+    box.replaceChildren(
+      el("div", { class: "status-head" }, el("span", { class: "dot", text: dot, "aria-hidden": "true" }),
+        el("h2", { text: title + (isExample ? " · kurgusal örnek" : "") })),
+      body);
+    return { box, body };
+  }
+
+  function render(d) {
+    const [dot, title] = heads[d.status] || ["?", d.status];
+    const { box, body } = frame(d.status, title, dot);
+
+    if (d.status === "OK") {
+      // Urgency colour, always paired with text so it does not rely on colour alone (WCAG 1.4.1).
+      const [level, label] = d.days_left >= 7 ? ["green", "Zamanınız var"]
+        : d.days_left >= 3 ? ["yellow", "Süre yaklaşıyor"] : ["red", "Süre çok az"];
+      box.classList.add("urgency-" + level);
+      body.append(
+        el("p", { class: "lead", style: "margin-bottom:8px", text: d.message }),
+        el("div", { class: "hint", text: "İşlem için son gün" }),
+        el("div", { class: "deadline" },
+          el("span", { class: "big-date", text: d.last_day.tr }),
+          el("span", { class: "days" }, el("span", { class: "urgency-pill", text: label }),
+            d.days_left === 0 ? "Bugün" : `${d.days_left} gün kaldı`)),
+      );
+      const table = el("table", { class: "kv" });
+      const rows = [
+        ["Fiziksel başvuru", d.office_deadline],
+        ["Elektronik başvuru", d.electronic_deadline],
+        ["Başvuru yeri", d.rule.authority],
+        ["Esas alınan tebliğ", `${d.notification_date.tr} · ${methodLabel[form.notification_method.value] || ""}`],
+        ["Dayanak", `${d.rule.legal_basis} · ${d.rule.code} · kural sürümü ${d.rule.version}`],
+      ];
+      for (const [k, v] of rows) table.append(el("tr", {}, el("th", { scope: "row", text: k }), el("td", { text: v })));
+      body.append(table);
+      if (d.adjustments.length) {
+        const ul = el("ul", { class: "notes" });
+        d.adjustments.forEach((a) => ul.append(el("li", { text: a })));
+        body.append(ul);
+      }
+      body.append(el("p", { class: "note warn" }, el("b", { text: "Önemli: " }), d.warning));
+      const ics = el("button", { class: "btn green", type: "button", text: "📅 Takvime ekle (.ics)" });
+      ics.onclick = downloadIcs;
+      body.append(el("div", { class: "buttons" }, ics, speakButton()));
+      speech = `Son gün ${spokenDate(d.last_day.iso)}. ${d.days_left} gün kaldı. ${d.rule.action}. `
+        + `Başvuru yeri: ${d.rule.authority}. ${d.warning.replace(/\((\d{2})\.(\d{2})\.(\d{4})\)/g, (m, dd, mm, yy) => spokenDate(`${yy}-${mm}-${dd}`))}`;
+    } else {
+      body.append(el("p", { style: "margin-top:0", text: d.message }));
+      if (d.reasons.includes("SUSPICIOUS_YEAR")) {
+        const b = el("button", { class: "btn", type: "button", text: "Yıl doğru, devam et" });
+        b.onclick = () => { yearReconfirmed = true; calculate(); };
+        body.append(el("div", { class: "buttons" }, b));
+      }
+      body.append(el("p", { class: "note info" }, "Avukat tutamıyorsanız baronun Adli Yardım Bürosu ücretsiz destek sağlayabilir. ",
+        el("a", { href: "/adli-yardim", text: "Nasıl başvurulur?" })));
+      body.append(el("div", { class: "buttons" }, speakButton()));
+      speech = d.message;
+    }
+    body.append(el("p", { class: "trace", style: "margin:16px 0 0", text: "Gerekçe kodları: " + d.reasons.join(", ") }));
+    yearReconfirmed = false;
+  }
+
+  function renderMessage(status, title, msg) {
+    const { body } = frame(status, title, "!");
+    body.append(el("p", { style: "margin-top:0", text: msg }));
+  }
+
+  async function downloadIcs() {
+    const res = await postJson("/api/ics", payload());
+    if (!res.ok) { renderMessage("NEEDS_INPUT", "Hatırlatıcı oluşturulamadı", "Önce geçerli bir son gün hesaplayın."); return; }
+    const blob = await res.blob();
+    const name = (res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "son-gun.ics";
+    const a = el("a", { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a); a.click(); a.remove();
+  }
+
+  // ================================================= presenter tools (?demo)
+  if (new URLSearchParams(location.search).has("demo")) {
+    $("demo").hidden = false;
+    const scenarios = [
+      ["T-01 Ödeme emri", { doc: "GENERAL_PAYMENT_ORDER", m: "STANDARD", ev: "2026-12-07", today: "2026-12-08" }],
+      ["T-05 e-Tebligat", { doc: "GENERAL_PAYMENT_ORDER", m: "ELECTRONIC", ev: "2026-12-01", rd: "2026-12-03", today: "2026-12-02" }],
+      ["T-07 İstinaf + adli tatil", { doc: "CIVIL_JUDGMENT", m: "STANDARD", ev: "2026-07-13", today: "2026-07-14" }],
+      ["T-03 Kambiyo + yılbaşı", { doc: "BILL_PAYMENT_ORDER", m: "DOOR_AFFIX", ev: "2026-12-27", today: "2026-12-28" }],
+      ["T-21 Tebliğ tarihi yok", { doc: "GENERAL_PAYMENT_ORDER", m: "STANDARD", ev: null, iss: "2026-12-02", today: "2026-12-16" }],
+      ["T-30 Süre geçmiş", { doc: "GENERAL_PAYMENT_ORDER", m: "STANDARD", ev: "2026-12-01", today: "2026-12-16" }],
+      ["T-26 Kapsam dışı", { doc: "OUT_OF_SCOPE", m: "STANDARD", ev: "2026-12-07", today: "2026-12-08" }],
+    ];
+    for (const [label, s] of scenarios) {
+      const b = el("button", { type: "button", text: label });
+      b.onclick = () => {
+        resetForm();
+        form.document_type.value = s.doc;
+        form.notification_method.value = s.m;
+        updateMethod();
+        $("no_event").checked = !s.ev; $("event_date").disabled = !s.ev;
+        $("event_date").value = s.ev || "";
+        $("issue_date").value = s.iss || "";
+        $("read_date").value = s.rd || "";
+        $("today").value = s.today;
+        show(2);
+      };
+      $("scenarios").append(b);
+    }
+  }
+})();

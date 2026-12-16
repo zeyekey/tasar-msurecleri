@@ -4,6 +4,7 @@ Examples:
     python -m deadline_engine init-db demo.db
     python -m deadline_engine calc --db demo.db --doc-type GENERAL_PAYMENT_ORDER \
         --method STANDARD --event-date 2026-12-14 --confirmed --today 2026-12-16 --ics son-gun.ics
+    python -m deadline_engine serve          # web interface on http://127.0.0.1:8000
 """
 
 from __future__ import annotations
@@ -43,6 +44,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_calc.add_argument("--confirmed", action="store_true", help="the user confirmed all fields")
     p_calc.add_argument("--today", default=date.today().isoformat(), help="ISO date of 'today'")
     p_calc.add_argument("--ics", type=Path, help="write an .ics reminder to this path")
+
+    p_serve = sub.add_parser("serve", help="start the local web interface")
+    p_serve.add_argument("--db", type=Path, default=None,
+                         help="optional SQLite file; by default the database is kept in memory")
+    p_serve.add_argument("--port", type=int, default=8000)
     return parser
 
 
@@ -53,6 +59,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "init-db":
         init_db(args.path).close()
         print(f"Veri tabanı hazır: {args.path}")
+        return 0
+
+    if args.command == "serve":
+        from .web import serve  # imported lazily so the CLI stays light
+        serve(args.db, args.port)
         return 0
 
     if not args.db.exists():

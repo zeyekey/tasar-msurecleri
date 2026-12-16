@@ -68,7 +68,13 @@ INSERT INTO warning_text (code, template, valid_from) VALUES
      'Bu tarih, girdiğiniz tebliğ tarihine ({notification_date}) ve tebliğ şekline ({method}) göre bilgilendirme amacıyla hesaplanmıştır. Usulsüz tebligat veya özel kanun hükümleri sonucu değiştirebilir. İşleminizi son güne bırakmayın ve bir avukatla teyit edin. Avukat tutamıyorsanız baronun ücretsiz Adli Yardım Bürosu''na başvurabilirsiniz.',
      '2026-12-09');
 
--- Contact details must be copied from the bar's official website; left empty on purpose.
-INSERT INTO legal_aid_office (office_id, name, city, phone, address, url, last_checked, note) VALUES
-    (1, 'Eskişehir Barosu Adli Yardım Bürosu', 'Eskişehir', NULL, NULL, NULL, NULL,
-     'Fill phone, address and URL from the official bar website before the demo.');
+-- Contact details from the bar's website (checked 16.12.2026):
+-- https://eskisehirbarosu.org.tr/adli-yard%C4%B1m-burosu and https://eskisehirbarosu.org.tr/iletisim
+-- Phone, e-mail and address are the bar's general contacts; the site lists no office-specific ones.
+INSERT INTO legal_aid_office (office_id, name, city, location, phone, email, address, url, last_checked, note) VALUES
+    (1, 'Eskişehir Barosu Adli Yardım Bürosu', 'Eskişehir',
+     'Eskişehir Adalet Sarayı, Z-27 no''lu oda',
+     '0 222 240 14 00', 'bilgi@eskisehirbarosu.org.tr',
+     'Kurtuluş Mahallesi, Yargı Sokak No:20, Odunpazarı / Eskişehir',
+     'https://eskisehirbarosu.org.tr/adli-yard%C4%B1m-burosu', '2026-12-16',
+     'Applications by phone or orally are not accepted (bar website).');

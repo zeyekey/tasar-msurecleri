@@ -118,7 +118,9 @@ class LegalAidOffice:
 
     name: str
     city: str
+    location: str | None
     phone: str | None
+    email: str | None
     address: str | None
     url: str | None
 

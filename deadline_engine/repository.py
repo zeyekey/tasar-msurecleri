@@ -11,16 +11,19 @@ from .models import DocumentType, Holiday, JudicialRecess, LegalAidOffice, Rule
 DB_DIR = Path(__file__).resolve().parent.parent / "db"
 
 
-def init_db(path: str | Path = ":memory:") -> sqlite3.Connection:
+def init_db(path: str | Path = ":memory:", check_same_thread: bool = True) -> sqlite3.Connection:
     """Create a database from ``db/schema_sqlite.sql`` and ``db/seed.sql``.
 
     Args:
-        path: File path, or ``":memory:"`` for a throwaway database (used by tests).
+        path: File path, or ``":memory:"`` for a throwaway database (used by tests
+            and by the web demo).
+        check_same_thread: Passed to :func:`sqlite3.connect`; the web server sets it
+            to False and guards the shared in-memory connection with a lock.
 
     Returns:
         An open connection with foreign keys enabled.
     """
-    conn = sqlite3.connect(str(path))
+    conn = sqlite3.connect(str(path), check_same_thread=check_same_thread)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript((DB_DIR / "schema_sqlite.sql").read_text(encoding="utf-8"))
     already_seeded = conn.execute("SELECT COUNT(*) FROM rule_set").fetchone()[0] > 0
@@ -99,6 +102,6 @@ class Repository:
     def legal_aid_office(self) -> LegalAidOffice | None:
         """Return the legal aid office shown on result screens."""
         row = self.conn.execute(
-            "SELECT name, city, phone, address, url FROM legal_aid_office ORDER BY office_id"
+            "SELECT name, city, location, phone, email, address, url FROM legal_aid_office ORDER BY office_id"
         ).fetchone()
         return LegalAidOffice(*row) if row else None

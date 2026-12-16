@@ -17,8 +17,12 @@ This module turns fields that were read from a legal document and **confirmed by
 ```bash
 cd rule-engine
 python -m pip install -r requirements.txt
-python -m pytest -v                               # 49 tests
+python -m pytest -v                               # 68 tests
 
+# Web interface (recommended for the demo)
+python -m deadline_engine serve                   # then open http://127.0.0.1:8000 (add ?demo for presenter tools)
+
+# Command line
 python -m deadline_engine init-db demo.db
 python -m deadline_engine calc --db demo.db \
     --doc-type CIVIL_JUDGMENT --method STANDARD \
@@ -27,7 +31,42 @@ python -m deadline_engine calc --db demo.db \
 
 Exit code: `0` if a date was shown, `1` if not (needs input, new image or referral).
 
-### Options of `calc`
+## Web interface
+
+`python -m deadline_engine serve [--port 8000] [--db FILE]` starts a local server built on Python's standard library; no extra packages are needed. It listens on `127.0.0.1` only, so it is reachable from the same computer only. Stop it with Ctrl+C.
+
+By default the database is kept **in memory**, loaded from `db/schema_sqlite.sql` and `db/seed.sql` at start-up, so nothing is written to disk. This also avoids Windows "Controlled folder access" blocking Python from creating a file in the project folder. Use `--db` only if you need a database file.
+
+The layout follows a public-service page: header with two links, breadcrumb, a title card, and the service in one panel with a numbered stepper. Every page says that this is a student project and not an official service. It is an original design and uses no official logos, emblems or service names.
+
+| Page | Path | Content |
+|---|---|---|
+| Deadline calculator | `/` | Three steps, below |
+| Legal aid | `/adli-yardim` | Office location, address, phone, e-mail (from the database), how to apply, required documents |
+
+The calculator has three steps:
+
+1. **Reading preference** (FOG-02), kept deliberately simple. An optional age range suggests a text size (18–39 → normal, 40–59 → large, 60+ → very large); the user can always pick the size directly and switch on high contrast. Read-aloud voice and speed are folded under "Sesli okuma ayarı". The age range is not sent to the server or stored; only size, contrast and voice are kept in the browser. "Aa Okuma ayarı" in the header reopens this step on any page.
+2. **Document fields** (FG-07). Document type, how it arrived, and the date. The date question changes with the method (delivery / arrival at e-address / door affixing). Extra dates (the issue date, never used as the start (SG-UYR-02), and the e-Tebligat read date) and special situations are folded under "Belgede başka tarih var mı?". Calculation needs the confirmation tick.
+3. **Result**. A status band ("Son gün hesaplandı"), the last day in large type with a countdown, then a table with both end times (office / UYAP), where to file, the service date and method, and the legal basis with rule version (FG-10), followed by adjustment notes, the SG-UYR-03 warning, "Takvime ekle (.ics)" (FG-11), "Sesli oku" (FG-13) and the reason codes (FOG-06). The urgency colour of the date and the status band always comes with a text label: green "Zamanınız var" (7 days or more), yellow "Süre yaklaşıyor" (3–6 days), red "Süre çok az" (2 days or fewer; with fewer than 2 days the engine refers instead, SG-UYR-05). If no date can be given, the band turns red or amber, the page explains why and links to the legal aid page (FG-12).
+
+**Read-aloud voice.** The browser's own voices are used, so the text never leaves the computer. The page picks the most natural Turkish voice available (names containing "Natural" first, then "Online", then "Google"), and the user can choose another voice and the speed. Dates are read as words ("22 Aralık 2026"), not digit by digit. Voice quality depends on the browser: **Microsoft Edge on Windows** offers natural Turkish voices and is recommended for the demo; Chrome offers "Google Türkçe"; Firefox uses the operating system's voices.
+
+**Example case.** "Örnek sonucu göster" (step 1) and "Kurgusal bir örnekle deneyin" (step 2) fill in a fictional general payment order delivered **yesterday** and show the result. Because the date is relative to today, the example always gives a working result.
+
+**Presenter tools.** Open `http://127.0.0.1:8000/?demo` to show a panel where you can set the date used as "today" and fill the form with the fictional test scenarios (T-01, T-03, T-05, T-07, T-21, T-26, T-30). The confirmation tick is left for the presenter. The panel is hidden at the normal address.
+
+API, used by the page and by `tests/test_web.py`:
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/`, `/adli-yardim` | – | The pages |
+| GET | `/static/style.css`, `/static/app.js` | – | Shared style and script (only these two files are served) |
+| GET | `/api/legal-aid` | – | Legal aid office as JSON |
+| POST | `/api/calculate` | JSON fields of `CaseInput` + optional `today` | Result as JSON |
+| POST | `/api/ics` | Same | `.ics` file, or 409 if no date was shown |
+
+## Command-line options (`calc`)
 
 | Option | Values |
 |---|---|
@@ -50,12 +89,18 @@ rule-engine/
 │   ├── calendar.py      # working days, judicial recess
 │   ├── engine.py        # checks and calculation (Figure 9 of the analysis report)
 │   ├── ics.py           # .ics reminder
-│   └── cli.py           # command-line demo
+│   ├── cli.py           # command-line demo
+│   ├── web.py           # local web server and JSON API
+│   └── static/          # web site, no external files or CDNs
+│       ├── index.html       # deadline calculator
+│       ├── adli-yardim.html # legal aid page
+│       ├── style.css        # shared layout, text sizes, high contrast, urgency colours
+│       └── app.js           # shared script
 ├── db/
 │   ├── schema_sqlite.sql    # runnable schema, triggers and constraints
 │   ├── seed.sql             # rules, 2026–2027 holidays, warning text
 │   └── schema_postgres.sql  # design of the real system (report 4.2)
-├── tests/                   # 49 unit and database tests
+├── tests/                   # 68 unit, database and web tests
 └── docs/test-cases.md       # test tables for report 4.5 and 5.3
 ```
 
@@ -79,7 +124,7 @@ These are coded conservatively and must be confirmed by a lawyer before the demo
 3. **"Very little time left"** (SG-UYR-05) is set to fewer than 2 days (`DEFAULT_MIN_DAYS_LEFT` in `engine.py`). This is a team decision.
 4. **Where to file an istinaf appeal**: the authority text in `seed.sql` is a placeholder.
 5. **Religious holiday dates for 2026–2027** come from press reports of the Diyanet calendar. Check them against the official calendar.
-6. **Legal aid contact details** are empty on purpose. Copy them from the Eskişehir Barosu website.
+6. **Legal aid contact details and document list** were taken from the Eskişehir Barosu website on 16.12.2026. Phone, e-mail and address are the bar's general contacts; the site gives no office-specific ones. Re-check before the presentation.
 
 ## Changing rules
 

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adli Yardım · Tebligat Süre Asistanı (Demo)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23123a63%22/%3E%3Ctext x=%2216%22 y=%2221%22 font-size=%2213%22 font-family=%22sans-serif%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3ETS%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="inner">
+    <a class="site-name" href="/">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></a>
+    <nav aria-label="Menü">
+      <a href="/">Süre hesapla</a>
+      <a href="/adli-yardim" aria-current="page">Adli yardım</a>
+    </nav>
+    <button class="prefs" id="open-prefs" type="button">Aa Okuma ayarı</button>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="prefs-card" hidden>
+    <h2>Okuma ayarı</h2>
+    <div id="prefs-slot"></div>
+    <div class="buttons"><button class="btn" type="button" id="close-prefs">Tamam</button></div>
+  </section>
+
+  <nav class="crumbs" aria-label="Konum">
+    <ol><li><a href="/">Ana Sayfa</a></li><li>Hizmetler</li><li aria-current="page">Adli Yardım Bürosu'na başvuru</li></ol>
+  </nav>
+
+  <div class="page-title">
+    <span class="icon" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 21h8"/></svg>
+    </span>
+    <div>
+      <h1>Adli Yardım Bürosu'na başvuru</h1>
+      <p>Avukat tutamıyorsanız baronun Adli Yardım Bürosu ücretsiz avukat desteği sağlayabilir.</p>
+    </div>
+  </div>
+
+  <p class="note warn" style="margin:0 0 16px">Başvurunuz değerlendirilirken belgenizdeki süre işlemeye devam edebilir. Erken başvurun.</p>
+
+  <section class="card contact">
+    <h2>İletişim</h2>
+    <div id="aid-contact"><p class="muted">Yükleniyor…</p></div>
+  </section>
+
+  <section class="card">
+    <h2>Nasıl başvurulur?</h2>
+    <ol class="steps">
+      <li>Aşağıdaki belgeleri hazırlayın. Çoğunu e-Devlet'ten çıktı olarak alabilirsiniz.</li>
+      <li>Büroya belgelerinizle başvurun. <b>Telefonla veya sözlü başvuru kabul edilmez.</b></li>
+      <li>Baronun Adli Yardım Kurulu başvurunuzu değerlendirir; karar, formda verdiğiniz iletişim bilgilerine bildirilir.</li>
+      <li>Kabul edilirse görev sırasındaki bir avukat atanır. Reddedilirse bildirimden itibaren 10 gün içinde Baro Başkanı'na itiraz edebilirsiniz.</li>
+      <li>Son günü avukatınızla birlikte teyit edin.</li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Gerekli belgeler</h2>
+    <ul class="plain">
+      <li>T.C. kimlik kartı fotokopisi</li>
+      <li>Gelir belgesi (maaş bordrosu; çalışmıyorsanız SGK 4A-4B-4C gelir belgesi) ve gelir testi sonucu</li>
+      <li>Varsa açılmış davanın dosya fotokopisi</li>
+    </ul>
+    <details class="more" style="margin:14px 0 0">
+      <summary>e-Devlet'ten alınacak diğer belgeler</summary>
+      <div>
+        <ul class="plain">
+          <li>Nüfus kayıt örneği</li>
+          <li>Yerleşim yeri (ikametgâh) belgesi</li>
+          <li>Araç kaydı sorgulama sonucu</li>
+          <li>Taşınmaz kaydı sorgulama sonucu (tüm Türkiye / Web Tapu)</li>
+          <li>Çiftçi kayıt sistemi sorgulama sonucu</li>
+          <li>Tarım ve Orman Bakanlığı sorgulamaları</li>
+          <li>İcra dosyası sorgulama sonucu</li>
+          <li>Mevduat / katılım fonu (banka hesabı) sorgulaması</li>
+          <li>Ticari işletme / şirket sorgulaması</li>
+          <li>Sosyal yardım bilgileri sorgulaması (son 2 yıl)</li>
+        </ul>
+      </div>
+    </details>
+    <p class="muted" style="margin:12px 0 0">Kaynak: Eskişehir Barosu Adli Yardım Bürosu sayfası (16.12.2026'da kontrol edildi). Başvurmadan önce güncel listeyi baronun sayfasından teyit edin. Yanlış beyanın hukuki ve cezai sorumluluğu başvurana aittir. Bu site sizin adınıza başvuru yapmaz ve belgenizi kimseye göndermez.</p>
+  </section>
+</main>
+
+<footer>ESOGÜ Bilgisayar Mühendisliği · Tasarım Süreçleri 2026–2027 · Kurgusal verilerle çalışan demo</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

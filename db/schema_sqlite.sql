@@ -123,7 +123,9 @@ CREATE TABLE IF NOT EXISTS legal_aid_office (
     office_id     INTEGER PRIMARY KEY,
     name          TEXT NOT NULL,
     city          TEXT NOT NULL,
+    location      TEXT,            -- office room inside the courthouse
     phone         TEXT,
+    email         TEXT,
     address       TEXT,
     url           TEXT,
     last_checked  TEXT,
