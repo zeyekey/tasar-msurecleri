@@ -1,0 +1,70 @@
+@startuml class
+!pragma layout smetana
+!include _style.iuml
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+
+package "Arayüz" {
+  class WebHandler <<web.py>> {
+    + POST /api/calculate
+    + POST /api/ics
+    + GET /api/legal-aid
+  }
+  class "build_ics()" as Ics <<ics.py>>
+}
+
+package "Kural motoru" {
+  class DeadlineEngine {
+    - repo : Repository
+    - pre_checks : PreCheck
+    - min_days_left : int = 2
+    + calculate(case, today) : DeadlineResult
+  }
+  abstract class PreCheck <<Chain of Responsibility>>
+  abstract class NotificationStrategy <<Strategy>>
+  class "calendar.py" as Cal <<modül>> {
+    + roll_to_working_day()
+    + apply_judicial_recess()
+  }
+}
+
+package "Veri" {
+  class Repository <<Repository>> {
+    + find_rule(type, on) : Rule
+    + holidays() : dict
+    + covered_years() : set
+    + judicial_recess(on)
+    + warning_template(code) : str
+    + legal_aid_office()
+  }
+  class Rule {
+    code, action
+    period_value, period_unit
+    judicial_recess_applies
+    rule_set_version
+  }
+  class CaseInput <<girdi>> {
+    document_type
+    notification_method
+    event_date, user_confirmed
+    issue_date, read_date
+  }
+  class DeadlineResult <<çıktı>> {
+    status : Status
+    reasons : list
+    last_day, days_left
+    warning, legal_aid
+  }
+}
+
+WebHandler -down-> DeadlineEngine : kullanır
+WebHandler .right.> Ics
+DeadlineEngine -down-> PreCheck : zincirin başı
+DeadlineEngine -down-> NotificationStrategy : STRATEGIES[yöntem]
+DeadlineEngine .down.> Cal
+DeadlineEngine -down-> Repository
+DeadlineEngine .down.> CaseInput
+DeadlineEngine .down.> DeadlineResult : üretir
+Repository .down.> Rule : yükler
+@enduml

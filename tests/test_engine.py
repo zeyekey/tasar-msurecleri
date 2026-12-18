@@ -211,3 +211,36 @@ def test_t32_uncovered_calendar_year_refers(engine: DeadlineEngine) -> None:
     result = engine.calculate(case(GEN, STD, date(2027, 12, 28)), today=date(2027, 12, 29))
     assert result.status is Status.REFER
     assert "CALENDAR_NOT_COVERED" in result.reasons
+
+
+# --------------------------------------------------------------------------- design patterns
+@pytest.mark.parametrize(("kw", "status", "code"), [
+    # Every check fails at once: the unreadable image is reported first (Figure 9).
+    ({"document_type": DocumentType.UNKNOWN, "event_date": None, "user_confirmed": False,
+      "unreadable_fields": ("title",)}, Status.NEW_IMAGE_REQUIRED, "SG-UYR-07"),
+    # Without the image problem, the scope question comes before the missing date.
+    ({"document_type": DocumentType.UNKNOWN, "event_date": None, "user_confirmed": False},
+     Status.REFER, "FG-16"),
+    # A missing date is reported before the missing confirmation.
+    ({"event_date": None, "user_confirmed": False}, Status.NEEDS_INPUT, "SG-UYR-01"),
+])
+def test_t33_pre_check_chain_order(engine: DeadlineEngine, kw: dict[str, object],
+                                   status: Status, code: str) -> None:
+    """T-33: the first failing link of the pre-check chain decides the outcome."""
+    fields: dict[str, object] = {"document_type": GEN, "notification_method": STD,
+                                 "event_date": date(2026, 12, 7), "user_confirmed": True}
+    fields.update(kw)
+    result = engine.calculate(CaseInput(**fields), today=date(2026, 12, 8))  # type: ignore[arg-type]
+    assert result.status is status
+    assert result.reasons[0] == code
+
+
+def test_t34_every_known_method_has_a_strategy() -> None:
+    """T-34: each method of service maps to a strategy; only UNKNOWN has none (refer)."""
+    from deadline_engine.notification import STRATEGIES
+
+    assert set(STRATEGIES) == set(NotificationMethod) - {NotificationMethod.UNKNOWN}
+    arrival = date(2026, 12, 1)
+    assert STRATEGIES[STD].service_date(arrival) == arrival
+    assert STRATEGIES[DOOR].service_date(arrival) == arrival
+    assert STRATEGIES[ELEC].service_date(arrival) == date(2026, 12, 6)

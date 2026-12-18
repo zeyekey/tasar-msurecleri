@@ -24,12 +24,16 @@ def init_db(path: str | Path = ":memory:", check_same_thread: bool = True) -> sq
         An open connection with foreign keys enabled.
     """
     conn = sqlite3.connect(str(path), check_same_thread=check_same_thread)
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript((DB_DIR / "schema_sqlite.sql").read_text(encoding="utf-8"))
-    already_seeded = conn.execute("SELECT COUNT(*) FROM rule_set").fetchone()[0] > 0
-    if not already_seeded:
-        conn.executescript((DB_DIR / "seed.sql").read_text(encoding="utf-8"))
-    conn.commit()
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.executescript((DB_DIR / "schema_sqlite.sql").read_text(encoding="utf-8"))
+        already_seeded = conn.execute("SELECT COUNT(*) FROM rule_set").fetchone()[0] > 0
+        if not already_seeded:
+            conn.executescript((DB_DIR / "seed.sql").read_text(encoding="utf-8"))
+        conn.commit()
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 

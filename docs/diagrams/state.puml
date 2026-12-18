@@ -1,0 +1,25 @@
+@startuml state
+!pragma layout smetana
+!include _style.iuml
+hide empty description
+
+state "Belge alındı" as Received
+state "Yeni görüntü bekleniyor\n<size:10>NEW_IMAGE_REQUIRED · SG-UYR-07</size>" as NewImage
+state "DF-01 · Tarih bekleniyor\n<size:10>NEEDS_INPUT · eksik, şüpheli veya onaysız</size>" as DF01
+state "DF-02 · Hesaplanabilir\n<size:10>tür, yöntem ve tarih onaylı</size>" as DF02
+state "Son gün gösterildi\n<size:10>OK · dayanak + SG-UYR-03 uyarısı</size>" as Shown
+state "Yönlendirildi\n<size:10>REFER · avukat / Adli Yardım Bürosu</size>" as Referred
+
+[*] --> Received : yükle
+Received --> NewImage : alan okunamadı
+NewImage --> Received : yeni fotoğraf
+Received --> Referred : tür bilinmiyor / kapsam dışı /\nstrateji sorusu / yöntem bilinmiyor
+Received --> DF01 : alanlar çıkarıldı
+DF01 --> DF01 : düzeltme yeniden denetlenir
+DF01 --> DF02 : tarih geçerli ve kullanıcı onayladı
+DF02 --> Shown : kural bulundu, takvim kapsanıyor,\nen az 2 gün kaldı
+DF02 --> Referred : kural yok / takvim yılı doğrulanmamış /\nsüre geçmiş veya 2 günden az
+DF02 --> DF01 : kullanıcı alanı değiştirdi
+Shown --> [*] : isteğe bağlı .ics indir
+Referred --> [*]
+@enduml

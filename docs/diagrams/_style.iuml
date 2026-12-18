@@ -1,0 +1,53 @@
+' Shared look: colours and font of the analysis report.
+skinparam dpi 200
+skinparam defaultFontName Calibri
+skinparam defaultFontSize 12
+skinparam defaultFontColor #2A3638
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam ArrowColor #166D66
+skinparam ArrowFontColor #166D66
+skinparam ArrowFontSize 11
+skinparam backgroundColor #FFFFFF
+
+skinparam class {
+  BackgroundColor #F4FAF8
+  BorderColor #166D66
+  HeaderBackgroundColor #CFE6E0
+  FontColor #123C40
+  FontStyle bold
+  AttributeFontColor #2A3638
+  StereotypeFontColor #166D66
+}
+skinparam package {
+  BorderColor #9DBDB6
+  FontColor #123C40
+  BackgroundColor #FFFFFF
+}
+skinparam note {
+  BackgroundColor #F9EDE6
+  BorderColor #C46A4F
+}
+skinparam state {
+  BackgroundColor #E7F4F1
+  BorderColor #166D66
+  FontColor #123C40
+  StartColor #123C40
+  EndColor #123C40
+}
+skinparam sequence {
+  ParticipantBackgroundColor #123C40
+  ParticipantFontColor #FFFFFF
+  ParticipantBorderColor #123C40
+  ActorBackgroundColor #E7F4F1
+  ActorBorderColor #123C40
+  LifeLineBorderColor #9DBDB6
+  LifeLineBackgroundColor #E7F4F1
+  GroupBorderColor #9DBDB6
+  GroupBackgroundColor #F4FAF8
+  BoxBorderColor #9DBDB6
+}
+skinparam entity {
+  BackgroundColor #E7F4F1
+  BorderColor #166D66
+}

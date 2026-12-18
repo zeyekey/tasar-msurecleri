@@ -47,6 +47,13 @@ a calendar before the code was run. Run all tests with `python -m pytest -v`.
 | T-31 | SG-UYR-05 | Last day 16.12; today 16.12 or 15.12 → REFER; today 14.12 → OK | REFER / OK |
 | T-32 | SG-SÜR-01 | Calculation reaches 2028, whose holidays are not checked | REFER |
 
+## Unit tests: design patterns (`tests/test_engine.py`)
+
+| ID | Design element | Check |
+|---|---|---|
+| T-33 | Chain of Responsibility (`checks.py`) | When several checks fail at once, the first link in the order of Figure 9 decides: unreadable image → unknown type → missing date → missing confirmation |
+| T-34 | Strategy (`notification.py`) | Every known method of service has a strategy (UNKNOWN has none and is referred); standard and door affixing use the event date, electronic adds 5 days |
+
 ## Unit tests: calendar and reminder (`tests/test_calendar_and_ics.py`)
 
 | ID | Requirement | Check |
@@ -96,6 +103,60 @@ a calendar before the code was run. Run all tests with `python -m pytest -v`.
 | T-01 with today 12.12.2026 | 14.12.2026, 2 days, red "Süre çok az" |
 | `/?demo` vs `/` | Presenter panel only with `?demo` |
 | Mobile width (390 px) | One column, no horizontal scrolling |
+
+## Expert-confirmed rules and their tests (FOG-04)
+
+FOG-04 asks the rule engine to pass every scenario the experts confirmed. Each answer of
+the calls A1 and A2 (analysis report, Appendix D) is covered by at least one test.
+
+| Question | Confirmed answer | Tests |
+|---|---|---|
+| 1 | Payment order 7 days, day of service not counted; bill (kambiyo) 5 days | T-01, T-02, T-04 |
+| 2 | Last day on a holiday → first working day; office end vs UYAP 23.59 | T-02, T-03, T-11, T-13 |
+| 3 | No judicial recess extension for enforcement | T-08 |
+| 4 | Istinaf 2 weeks; enforcement court decisions and final decisions excluded | T-07, T-10, T-26 |
+| 5 | Recess 20.07–31.08, period ending inside it extends to 7 days after | T-07, T-09, T-10, T-41 |
+| 6 | e-Tebligat served at end of 5th day after arrival; read date irrelevant; holidays inside the 5 days count | T-05, T-05b |
+| 7 | Door affixing date counts; collection from the muhtar does not | T-03, T-06 |
+| 8 | Warning shows the date and method used, irregular service, legal aid | T-13 |
+| 9 | Describe what the document says, no directives | T-14 |
+| 10 | No date for unclear service, irregular service, expired, out-of-scope, strategy questions | T-26–T-31 |
+
+## Requirements and how each one is verified
+
+"Figma" means the requirement belongs to the upload, OCR or language-model part, which is shown
+only in the Figma prototype. Those requirements are checked in the acceptance test, not in code.
+
+| Req. | Verified by | Level |
+|---|---|---|
+| FG-01 Upload photo or PDF | Figma screens 1–2; acceptance task K-1 | Acceptance |
+| FG-02 Read PDF text layer, OCR otherwise | Analysis OCR trial (Appendix A) | Not in prototype |
+| FG-03 New image when reading fails | T-29, T-33 | Unit |
+| FG-04 Separate fields for action, source, period, event | `CaseInput`, `session_field`; T-54 | Unit, database |
+| FG-05 Plain explanation with source line | T-14; Figma screen 3 | Unit, acceptance |
+| FG-06 Date validity and suspicious year | T-23, T-24, T-65 | Unit, integration |
+| FG-07 Confirmation before calculation | T-22, T-33, T-62 | Unit, integration |
+| FG-08 No date without date or confirmation | T-20, T-21, T-43, T-64 | Unit, integration |
+| FG-09 Rule engine computes supported periods | T-01–T-12 | Unit |
+| FG-10 Basis, method and SG-UYR-03 warning shown | T-13, T-61 | Unit, integration |
+| FG-11 .ics reminder | T-42, T-63 | Unit, integration |
+| FG-12 Legal aid information on every result | T-13, T-26, T-69; manual check | Unit, integration, system |
+| FG-13 Read aloud | Manual check "Sesli oku"; acceptance task K-4 | System, acceptance |
+| FG-14 Information notice and consent before upload | Figma screen 1 | Acceptance |
+| FG-15 Feedback on an explanation (C) | Not implemented | – |
+| FG-16 Document type decides the rule | T-02, T-25, T-26 | Unit |
+| FOG-01 Main flow in at most three tasks | Acceptance test (5 volunteers, ≥ 4 succeed) | Acceptance |
+| FOG-02 WCAG 2.1 AA text size, contrast, text labels | Manual checks above; mobile 390 px | System |
+| FOG-03 Explanation within 15 s | Not measurable without OCR and language model | Not in prototype |
+| FOG-04 All expert-confirmed scenarios pass | Table above | Unit |
+| FOG-05 OCR match ≥ 90 % | Analysis OCR trial | Not in prototype |
+| FOG-06 Every result traceable to rule codes | `reasons` in every result; T-13 | Unit |
+| FOG-07 No document stored, data minimised | T-55, T-70 | Database, integration |
+| FOG-08 No personal legal advice | T-14, T-28 | Unit |
+| FOG-09 Versioned rules, separate from code | T-50–T-53 | Database |
+| FOG-10 Encryption | Design only (local demo, no personal data) | Not in prototype |
+| FOG-11 Access limited | T-66, T-68 | Integration |
+| FOG-12 Purpose, retention, deletion | `purge_expired_sessions` (PostgreSQL design); Figma screen 1 | Design |
 
 ## Not covered by automated tests
 

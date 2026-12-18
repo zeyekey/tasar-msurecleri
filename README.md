@@ -1,5 +1,7 @@
 # Deadline rule engine (prototype)
 
+[![tests](https://github.com/zeyekey/tasar-msurecleri/actions/workflows/tests.yml/badge.svg)](https://github.com/zeyekey/tasar-msurecleri/actions/workflows/tests.yml)
+
 Part of the ESOGÜ Tasarım Süreçleri project *"Yapay Zekâ Destekli Hukuk ve Süreç Asistanı Botu"* (Section B, Group 1).
 
 This module turns fields that were read from a legal document and **confirmed by the user** into a last day, or explains why it will not give one. It implements the rules from the analysis report (SG-SÜR-01..09, SG-UYR-01..07). It does not do OCR or language-model work; those stay in the Figma prototype and the analysis trial.
@@ -9,15 +11,17 @@ This module turns fields that were read from a legal document and **confirmed by
 ## Requirements
 
 - Python 3.11 or newer (uses `enum.StrEnum`)
-- `pytest` only for the tests (`requirements.txt`)
+- `pytest` and `pytest-cov` only for the tests (`requirements.txt`)
 - No other dependencies: the database is SQLite from the standard library
+
+GitHub Actions runs the tests on Python 3.11, 3.12 and 3.13 for every push (`.github/workflows/tests.yml`).
 
 ## Quick start
 
 ```bash
-cd rule-engine
+cd tasar-msurecleri
 python -m pip install -r requirements.txt
-python -m pytest -v                               # 68 tests
+python -m pytest -v                               # 72 tests
 
 # Web interface (recommended for the demo)
 python -m deadline_engine serve                   # then open http://127.0.0.1:8000 (add ?demo for presenter tools)
@@ -52,9 +56,11 @@ The calculator has three steps:
 
 **Read-aloud voice.** The browser's own voices are used, so the text never leaves the computer. The page picks the most natural Turkish voice available (names containing "Natural" first, then "Online", then "Google"), and the user can choose another voice and the speed. Dates are read as words ("22 Aralık 2026"), not digit by digit. Voice quality depends on the browser: **Microsoft Edge on Windows** offers natural Turkish voices and is recommended for the demo; Chrome offers "Google Türkçe"; Firefox uses the operating system's voices.
 
-**Example case.** "Örnek sonucu göster" (step 1) and "Kurgusal bir örnekle deneyin" (step 2) fill in a fictional general payment order delivered **yesterday** and show the result. Because the date is relative to today, the example always gives a working result.
+**Example case.** "Örnek sonucu göster" (step 1) and "Kurgusal bir örnekle deneyin" (step 2) fill in a fictional general payment order delivered the day **before "today"** and show the result. Because the date is relative to "today", the example always gives a working result.
 
-**Presenter tools.** Open `http://127.0.0.1:8000/?demo` to show a panel where you can set the date used as "today" and fill the form with the fictional test scenarios (T-01, T-03, T-05, T-07, T-21, T-26, T-30). The confirmation tick is left for the presenter. The panel is hidden at the normal address.
+**Presenter tools.** Open `http://127.0.0.1:8000/?demo` to show a panel where you can set the date used as "today" and fill the form with the fictional test scenarios (T-01, T-03, T-05, T-07, T-21, T-26, T-30). Scenarios with an issue or read date open "Belgede başka tarih var mı?" so the date is visible. The confirmation tick is left for the presenter. The panel is hidden at the normal address.
+
+**Usability test.** `http://127.0.0.1:8000/?today=2026-12-08` fixes the date used as "today" without showing the presenter panel, so the fictional test documents give the same result on any day (see `docs/kullanilabilirlik-testi`). `?today` and `?demo` are kept when moving between the two pages.
 
 API, used by the page and by `tests/test_web.py`:
 
@@ -82,12 +88,14 @@ API, used by the page and by `tests/test_web.py`:
 ## Layout
 
 ```text
-rule-engine/
+tasar-msurecleri/
 ├── deadline_engine/
 │   ├── models.py        # enums and dataclasses
 │   ├── repository.py    # SQLite access, init_db()
 │   ├── calendar.py      # working days, judicial recess
-│   ├── engine.py        # checks and calculation (Figure 9 of the analysis report)
+│   ├── engine.py        # calculation (Figure 9 of the analysis report)
+│   ├── checks.py        # pre-checks, one class per check (Chain of Responsibility)
+│   ├── notification.py  # date of service per method of service (Strategy)
 │   ├── ics.py           # .ics reminder
 │   ├── cli.py           # command-line demo
 │   ├── web.py           # local web server and JSON API
@@ -100,9 +108,37 @@ rule-engine/
 │   ├── schema_sqlite.sql    # runnable schema, triggers and constraints
 │   ├── seed.sql             # rules, 2026–2027 holidays, warning text
 │   └── schema_postgres.sql  # design of the real system (report 4.2)
-├── tests/                   # 68 unit, database and web tests
-└── docs/test-cases.md       # test tables for report 4.5 and 5.3
+├── tests/                   # 72 unit, database and web tests
+├── docs/
+│   ├── test-cases.md            # test tables for report 4.5 and 5.3
+│   ├── test-run.txt             # last pytest run with coverage
+│   ├── diagrams/                # PlantUML sources and PNGs (class, sequence, state, E/R)
+│   ├── screenshots/             # web interface screenshots used in the report
+│   └── kullanilabilirlik-testi/ # usability test protocol (.docx) and record form (.xlsx)
+├── scripts/docs/            # scripts that generate the documents below (see "Regenerating the documents")
+└── teslim/                  # design and implementation report (.docx) and presentation (.pptx)
 ```
+
+## Regenerating the documents
+
+The report, presentation, usability documents and screenshots are generated from the code and the database, so counts and rule tables stay in step with the implementation. Run from the repository root; each output path is optional and defaults to the file in the tree above.
+
+```bash
+python -m pip install python-docx python-pptx openpyxl pillow playwright pymupdf
+python -m playwright install chromium
+
+python scripts/docs/shots.py            # docs/screenshots/*.png (starts its own server)
+python scripts/docs/build_report.py     # teslim/GRUP_01_TASARIM_UYGULAMA_RAPORU.docx
+python scripts/docs/build_deck.py       # teslim/GRUP_01_TASARIM_UYGULAMA_SUNUM.pptx
+python scripts/docs/build_protocol.py   # docs/kullanilabilirlik-testi/Kullanilabilirlik_Testi_Protokolu.docx
+python scripts/docs/build_xlsx.py       # docs/kullanilabilirlik-testi/Kullanilabilirlik_Testi_Kayit.xlsx
+```
+
+- Regenerating **overwrites** the files, including anything the team typed into them. Fill in the "EKİP EKLEYECEK" placeholders only after the last regeneration, or edit the scripts instead.
+- `scripts/docs/assets/` holds the ESOGÜ logo and the analysis presentation, whose slide master the new presentation reuses.
+- Diagrams: `docs/diagrams/*.puml` are rendered with PlantUML (`java -jar plantuml.jar -tpng docs/diagrams/*.puml`); the jar is not in the repository.
+- Windows with Microsoft Office only: `scripts/docs/render.ps1 -In FILE -OutDir DIR [-SaveToc]` converts a .docx or .pptx to PDF and page images for checking; `-SaveToc` also writes the refreshed table of contents into the report. `scripts/docs/grid.py DIR COLS` tiles the page images into contact sheets. Open the .xlsx once in Excel and save it so the summary sheet's formulas have values.
+- The presentation uses the DM Sans and Inter fonts; install them on the presenting computer, otherwise PowerPoint substitutes another font.
 
 ## How a calculation runs
 

@@ -172,6 +172,12 @@ class Database:
         finally:
             conn.close()
 
+    def close(self) -> None:
+        """Close the shared in-memory connection, if any."""
+        if self._shared is not None:
+            self._shared.close()
+            self._shared = None
+
 
 def make_handler(db: Database) -> type[BaseHTTPRequestHandler]:
     """Build a request handler class bound to ``db``."""
@@ -264,6 +270,16 @@ class DemoServer(ThreadingHTTPServer):
 
     daemon_threads = True
 
+    def __init__(self, address: tuple[str, int], db: Database) -> None:
+        """Bind to ``address`` and serve requests from ``db``."""
+        self.db = db
+        super().__init__(address, make_handler(db))
+
+    def server_close(self) -> None:
+        """Close the socket and the database."""
+        super().server_close()
+        self.db.close()
+
     def handle_error(self, request: Any, client_address: Any) -> None:
         """Ignore client disconnects (refresh, prefetch); report anything else."""
         exc = sys.exc_info()[1]
@@ -283,7 +299,12 @@ def create_server(db_path: Path | None = None, port: int = 8000) -> ThreadingHTT
     Raises:
         DatabaseUnavailable: If ``db_path`` cannot be opened or created.
     """
-    return DemoServer(("127.0.0.1", port), make_handler(Database(db_path)))
+    db = Database(db_path)
+    try:
+        return DemoServer(("127.0.0.1", port), db)
+    except BaseException:
+        db.close()
+        raise
 
 
 def serve(db_path: Path | None = None, port: int = 8000) -> None:

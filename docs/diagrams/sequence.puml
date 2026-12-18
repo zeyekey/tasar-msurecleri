@@ -1,0 +1,53 @@
+@startuml sequence
+!include _style.iuml
+autonumber "<b>0."
+actor "Vatandaş" as U
+participant "Tarayıcı\n(arayüz)" as UI
+participant "Uygulama\nsunucusu" as App
+box "Önerilen sistem: prototipte yok" #F2F2F2
+participant "OCR\n(Tesseract)" as OCR
+participant "Dil modeli\nservisi" as LLM
+end box
+participant "Kural motoru\n(DeadlineEngine)" as Eng
+database "Kural ve tatil\nkayıtları" as DB
+
+== Yükleme (Figma ekran 1–2) ==
+U -> UI : Aydınlatmayı okur, rıza verir,\nfotoğraf veya PDF seçer
+UI -> App : Belge
+App -> App : Dosya türü ve kalite kontrolü
+alt görüntü okunamıyor
+  App --> UI : Yeni görüntü iste (SG-UYR-07)
+else okunabilir
+  App -> OCR : Görüntü
+  OCR --> App : Ham metin
+  App -> App : Kişisel verileri maskele (FOG-07)
+  App -> LLM : Maskeli metin
+  LLM --> App : İşlem, süre ifadesi, kaynak cümle,\ntarih adayları
+  App -> App : Görüntüyü sil
+end
+
+== Doğrulama (Figma ekran 3–4, web adım 2) ==
+App --> UI : Açıklama + kaynak satır + aday alanlar
+U -> UI : Belge türünü, tebliğ şeklini ve tarihi\nkontrol eder, düzeltir, onaylar (FG-07)
+
+== Hesap (Figma ekran 5–6, web adım 3) ==
+UI -> App : POST /api/calculate (onaylı alanlar)
+App -> Eng : calculate(case, today)
+Eng -> Eng : Ön kontrol zinciri (8 kontrol)
+alt bir kontrol başarısız
+  Eng --> App : NEEDS_INPUT / REFER, tarih yok
+else hepsi geçti
+  Eng -> Eng : Tebliğ şekli stratejisi → tebliğ tarihi
+  Eng -> DB : find_rule(tür, tebliğ tarihi)
+  DB --> Eng : Yayımlanmış kural + sürüm
+  Eng -> DB : Tatiller, adli tatil, takvim kapsamı
+  Eng -> Eng : Son gün = tebliğ + süre;\nadli tatil; ilk iş gününe kaydır
+  Eng -> Eng : Kalan gün ≥ 2 mi? (SG-UYR-05)
+  Eng --> App : OK + son gün + dayanak + uyarı
+end
+App --> UI : Sonuç ve adli yardım bilgisi (FG-12)
+opt kullanıcı hatırlatıcı isterse
+  UI -> App : POST /api/ics
+  App --> UI : son-gun.ics (sunucuda saklanmaz)
+end
+@enduml

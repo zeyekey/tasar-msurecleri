@@ -1,0 +1,73 @@
+@startuml patterns
+!pragma layout smetana
+!include _style.iuml
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+left to right direction
+set separator none
+
+package "Chain of Responsibility: ön kontroller (checks.py)" {
+  abstract class PreCheck {
+    - next : PreCheck
+    + then(next) : PreCheck
+    + handle(case, today)
+    {abstract} # check(case, today)
+  }
+  class "1 UnreadableFieldsCheck" as C1 {
+    SG-UYR-07 → yeni görüntü
+  }
+  class "2 DocumentTypeCheck" as C2 {
+    FG-16, SG-UYR-06 → yönlendir
+  }
+  class "3 PersonalAssessmentCheck" as C3 {
+    SG-UYR-04/05 → yönlendir
+  }
+  class "4 NotificationMethodCheck" as C4 {
+    SG-UYR-05 → yönlendir
+  }
+  class "5 EventDatePresentCheck" as C5 {
+    SG-UYR-01/02 → tarih iste
+  }
+  class "6 FutureDateCheck" as C6 {
+    FG-06 → tarih iste
+  }
+  class "7 SuspiciousYearCheck" as C7 {
+    FG-06 → yılı doğrulat
+  }
+  class "8 ConfirmationCheck" as C8 {
+    FG-07 → onay iste
+  }
+}
+
+package "Strategy: tebliğ şekli (notification.py)" {
+  abstract class NotificationStrategy {
+    + label_tr : str
+    {abstract} + service_date(event) : date
+    + notes(event, service, read) : list
+  }
+  class StandardService {
+    tebliğ = teslim tarihi
+  }
+  class ElectronicService {
+    tebliğ = ulaşma + 5 gün (SG-SÜR-07)
+  }
+  class DoorAffixService {
+    tebliğ = yapıştırma tarihi (SG-SÜR-08)
+  }
+}
+
+PreCheck <|-- C8
+PreCheck <|-- C7
+PreCheck <|-- C6
+PreCheck <|-- C5
+PreCheck <|-- C4
+PreCheck <|-- C3
+PreCheck <|-- C2
+PreCheck <|-- C1
+PreCheck --> PreCheck : next
+
+NotificationStrategy <|-- DoorAffixService
+NotificationStrategy <|-- ElectronicService
+NotificationStrategy <|-- StandardService
+@enduml

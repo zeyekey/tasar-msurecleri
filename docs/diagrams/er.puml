@@ -1,0 +1,104 @@
+@startuml er
+!pragma layout smetana
+!include _style.iuml
+hide circle
+skinparam linetype ortho
+
+entity "rule_set" as rs {
+  * rule_set_id : INTEGER <<PK>>
+  --
+  * version : TEXT <<UNIQUE>>
+  * status : draft | published | retired
+  reviewed_by : TEXT (A1, A2)
+  reviewed_on : DATE
+}
+
+entity "deadline_rule" as dr {
+  * rule_id : INTEGER <<PK>>
+  --
+  * rule_set_id : INTEGER <<FK>>
+  * code : TEXT (SG-SÜR-xx)
+  * document_type : TEXT
+  * action, authority, legal_basis : TEXT
+  * period_value : INTEGER > 0
+  * period_unit : day | week
+  * judicial_recess_applies : 0 | 1
+  * valid_from : DATE
+  valid_to : DATE (NULL = açık)
+}
+
+entity "holiday" as h {
+  * holiday_date : DATE <<PK>>
+  --
+  * name : TEXT
+  * kind : national | religious
+  * half_day : 0 | 1
+  * source : TEXT
+}
+
+entity "calendar_coverage" as cc {
+  * year : INTEGER <<PK>>
+  --
+  * checked_on : DATE
+}
+
+entity "judicial_recess" as jr {
+  * recess_id : INTEGER <<PK>>
+  --
+  * start_month_day, end_month_day
+  * extension_days : INTEGER > 0
+  * legal_basis : TEXT
+  * valid_from : DATE
+}
+
+entity "warning_text" as wt {
+  * code : TEXT <<PK>> (SG-UYR-xx)
+  --
+  * template : TEXT
+  * valid_from : DATE
+}
+
+entity "legal_aid_office" as lao {
+  * office_id : INTEGER <<PK>>
+  --
+  * name, city : TEXT
+  location, phone, email
+  address, url
+  last_checked : DATE
+}
+
+entity "session" as s {
+  * session_id : TEXT/UUID <<PK>>
+  --
+  * created_at, expires_at
+}
+
+entity "session_field" as sf {
+  * session_id : <<PK, FK>>
+  * field_name : <<PK>>
+  --
+  value : TEXT
+  * status : extracted | user_corrected |
+    missing | unreadable
+  * confirmed : 0 | 1
+  rule_version : TEXT
+}
+
+rs ||--o{ dr : "içerir"
+s ||--o{ sf : "ON DELETE CASCADE"
+dr }o..o{ h : "hesapta okunur"
+dr }o..o| jr : "recess_applies = 1"
+h }o..|| cc : "yıl kapsamı"
+
+note bottom of dr
+  Tetikleyiciler:
+  • aynı belge türü için geçerlilik aralıkları çakışamaz
+  • yayımlanmış kural değiştirilemez / silinemez
+    (yalnızca valid_to bir kez kapatılabilir)
+end note
+note bottom of sf
+  CHECK: status 'missing' veya 'unreadable'
+  ise value NULL olmalı. Belge görüntüsü ve
+  tam metin hiçbir tabloda tutulmaz (FOG-07).
+end note
+@enduml

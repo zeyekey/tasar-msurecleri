@@ -25,6 +25,16 @@
   };
   const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
+  // ?today=YYYY-MM-DD and ?demo are carried to the other page, so switching pages during a
+  // usability test or a presentation keeps the fixed date and the presenter panel.
+  const params = new URLSearchParams(location.search);
+  const kept = new URLSearchParams();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(params.get("today") || "")) kept.set("today", params.get("today"));
+  if (params.has("demo")) kept.set("demo", "");
+  const keptQuery = kept.toString().replace(/=(&|$)/g, "$1");
+  const local = (path) => (keptQuery ? `${path}?${keptQuery}` : path);
+  for (const a of document.querySelectorAll('a[href^="/"]')) a.setAttribute("href", local(a.getAttribute("href")));
+
   // ================================================= reading preferences (FOG-02)
   const SIZES = [["m", "Normal", "1.1rem"], ["l", "Büyük", "1.45rem"], ["xl", "Çok büyük", "1.8rem"]];
   const AGE_TO_SIZE = { "18-39": "m", "40-59": "l", "60+": "xl", none: "m" };
@@ -210,7 +220,9 @@
     updateMethod();
   }
 
-  $("today").value = iso(new Date());
+  // ?today=YYYY-MM-DD fixes "today" without the presenter panel, so the usability test can
+  // use fixed fictional documents on any day.
+  $("today").value = kept.get("today") || iso(new Date());
   let yearReconfirmed = false;
   let isExample = false;
 
@@ -242,15 +254,16 @@
   form.addEventListener("submit", (e) => { e.preventDefault(); calculate(); });
 
   // ------------------------------------------------- example case (fictional)
-  // A general payment order delivered yesterday: always gives a working result.
+  // A general payment order delivered the day before "today": always gives a working result.
+  // "today" is left as it is, so a date fixed with ?today= or the presenter panel survives.
   function loadExample() {
     resetForm();
-    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const yesterday = new Date(($("today").value || iso(new Date())) + "T12:00:00");
+    yesterday.setDate(yesterday.getDate() - 1);
     form.document_type.value = "GENERAL_PAYMENT_ORDER";
     form.notification_method.value = "STANDARD";
     updateMethod();
     $("event_date").value = iso(yesterday);
-    $("today").value = iso(new Date());
     $("confirmed").checked = true;
     isExample = true;
     calculate();
@@ -341,7 +354,7 @@
         body.append(el("div", { class: "buttons" }, b));
       }
       body.append(el("p", { class: "note info" }, "Avukat tutamıyorsanız baronun Adli Yardım Bürosu ücretsiz destek sağlayabilir. ",
-        el("a", { href: "/adli-yardim", text: "Nasıl başvurulur?" })));
+        el("a", { href: local("/adli-yardim"), text: "Nasıl başvurulur?" })));
       body.append(el("div", { class: "buttons" }, speakButton()));
       speech = d.message;
     }
@@ -364,7 +377,7 @@
   }
 
   // ================================================= presenter tools (?demo)
-  if (new URLSearchParams(location.search).has("demo")) {
+  if (params.has("demo")) {
     $("demo").hidden = false;
     const scenarios = [
       ["T-01 Ödeme emri", { doc: "GENERAL_PAYMENT_ORDER", m: "STANDARD", ev: "2026-12-07", today: "2026-12-08" }],
@@ -386,6 +399,7 @@
         $("event_date").value = s.ev || "";
         $("issue_date").value = s.iss || "";
         $("read_date").value = s.rd || "";
+        form.querySelector("details.more").open = !!(s.iss || s.rd);
         $("today").value = s.today;
         show(2);
       };

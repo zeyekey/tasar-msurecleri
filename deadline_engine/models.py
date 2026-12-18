@@ -26,13 +26,6 @@ class NotificationMethod(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
-METHOD_LABELS_TR: dict[NotificationMethod, str] = {
-    NotificationMethod.STANDARD: "olağan tebliğ",
-    NotificationMethod.ELECTRONIC: "elektronik tebligat",
-    NotificationMethod.DOOR_AFFIX: "kapıya yapıştırma (TK m. 21/1)",
-}
-
-
 class Status(StrEnum):
     """Outcome of a calculation request."""
 
