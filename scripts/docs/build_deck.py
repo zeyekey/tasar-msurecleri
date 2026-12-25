@@ -233,25 +233,18 @@ for i, (ttl, body) in enumerate([
 footnote(s, "Kapsam: kullanıcının onayladığı alanlardan son güne kadar. Ders yönergesindeki iş tahmini 10–12 kişi-saat.")
 
 # 4 figma
-s = new_slide(notes="Figma akışı. Her ekranın altında karşıladığı gereksinim kodları var. Bu slayta Figma "
-                    "görüntülerini ekleyin; kartlar ekranların içeriğini özetliyor.")
-header(s, "Tasarım · 4.1 Arayüzler", "Altı ekranlı Figma akışı")
-screens = [
-    ("1", "Bilgilendirme", "Aydınlatma; gerekiyorsa ayrı açık rıza. Rıza yoksa yükleme başlamaz.", "FG-14 · FOG-12"),
-    ("2", "Yükleme", "Fotoğraf veya PDF. Okuma güveni düşükse yeniden çekim istenir.", "FG-01 · FG-03"),
-    ("3", "Açıklama", "Belge ne bildiriyor; kaynak cümle vurgulu; sesli okuma.", "FG-05 · FG-13"),
-    ("4", "Doğrulama", "Belge türü, tebliğ şekli, tarih. Düzenleme tarihi ayrı etiketli; onay.", "FG-07 · SG-UYR-02"),
-    ("5", "Son gün", "Son gün, iki bitiş saati, dayanak ve uyarı; eksik bilgide tarih yok.", "FG-08 · FG-10 · FG-11"),
-    ("6", "Sonraki adım", "Adli Yardım Bürosu bilgileri; süre geçmişse yönlendirme.", "FG-12 · SG-UYR-05"),
-]
-for i, (n, ttl, body, codes) in enumerate(screens):
-    x, y = X0 + (i % 3) * 10.02, 5.4 + (i // 3) * 5.6
-    rect(s, x, y, 9.3, 5.0, CARD, CARD_LINE)
-    tb(s, x + 0.6, y + 0.5, 1.4, 1.4, n, size=36, bold=True, font=HEAD_FONT, color=ORANGE)
-    tb(s, x + 2.1, y + 0.75, 6.8, 0.8, ttl, size=16, bold=True, font=HEAD_FONT, color=INK)
-    tb(s, x + 0.6, y + 2.0, 8.1, 2.0, body, size=13)
-    tb(s, x + 0.6, y + 4.1, 8.1, 0.5, codes, size=11, bold=True, color=ACCENT)
-team_tag(s, X0, 16.9, 17.5, "Figma ekran görüntüleri ve prototip bağlantısı.")
+FIGMA_PROTO = ("https://www.figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip"
+               "?node-id=1-844&scaling=scale-down&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=1%3A844")
+s = new_slide(notes="Figma akışı. Ana yol bir'den altıya: bilgilendirme, yükleme, açıklama, doğrulama, son gün ve adli "
+                    "yardım. Üçüncü ekrandaki tebliğ tarihi kutusu tarih eksik ekranını açar; sistem tarih vermez. "
+                    "Okuma ayarı her ekrandan açılıyor. Dört, beş ve altıncı ekranlar çalışan sitenin mobil hâli.")
+header(s, "Tasarım · 4.1 Arayüzler", "Figma prototipi: altı ekranlık akış",
+       "Ana yol 1 → 6; tarih eksikse 3 → 5b → 4. Okuma ayarı (7) her ekrandan açılır.")
+picture(s, REPO / "docs" / "figma" / "png" / "figma_ekranlar_serit.png", X0, 5.3, W0, 10.6, border=False)
+link = tb(s, X0, 16.25, W0, 0.6, [[("Prototip: ", {"b": True, "color": INK}), ("figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi", {})]],
+          size=12, color=ACCENT)
+link.text_frame.paragraphs[0].runs[1].hyperlink.address = FIGMA_PROTO
+footnote(s, "Ekranlar çalışan sitenin stil dosyasıyla hazırlandı. Belge yükleme ve OCR yalnız Figma’da; sitede alanlar elle giriliyor.")
 
 # 5 web flow
 s = new_slide(notes="Çalışan arayüz Figma’daki 4. ve 5. ekranın karşılığı. Soldaki adımda kullanıcı alanları onaylıyor; "

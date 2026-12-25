@@ -21,6 +21,11 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "teslim" / "GRUP_01_TAS
 LOGO = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parent / "assets" / "esogu_logo.png"
 SHOTS = REPO / "docs" / "screenshots"
 DIAG = REPO / "docs" / "diagrams"
+FIGMA = REPO / "docs" / "figma" / "png"
+FIGMA_PROTO = ("https://www.figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip"
+               "?node-id=1-844&scaling=scale-down&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=1%3A844")
+FIGMA_FILE = ("https://www.figma.com/design/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip"
+              "?node-id=0-1")
 
 
 # ---------------------------------------------------------------- facts from the code
@@ -94,6 +99,32 @@ d = Doc("Tasarım ve uygulama fazı raporu   /   B şubesi, 1. grup")
 d.fig, d.tab = 10, 3  # the analysis report ends at Şekil 10 and Tablo 3
 
 
+def link_line(label, url):
+    """A paragraph with a bold label and a clickable URL."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    para = d.d.add_paragraph()
+    para.paragraph_format.space_after = Pt(2)
+    lr = para.add_run(label + " ")
+    lr.bold, lr.font.size = True, Pt(9.5)
+    r_id = d.d.part.relate_to(url, RT.HYPERLINK, is_external=True)
+    h = OxmlElement("w:hyperlink")
+    h.set(qn("r:id"), r_id)
+    r = OxmlElement("w:r")
+    rpr = OxmlElement("w:rPr")
+    for tag, val in (("w:color", "0563C1"), ("w:u", "single"), ("w:sz", "17")):
+        e = OxmlElement(tag)
+        e.set(qn("w:val"), val)
+        rpr.append(e)
+    r.append(rpr)
+    t = OxmlElement("w:t")
+    t.text = url
+    r.append(t)
+    h.append(r)
+    para._p.append(h)
+
+
 def placeholder_figure(caption, body):
     d.fig += 1
     t = d.d.add_table(rows=1, cols=1)
@@ -156,7 +187,8 @@ d.team_note("Kural motoru için harcanan gerçek kişi-saati ve işi kimin yapt�
 # ---------------------------------------------------------------- 4.1
 d.h2("4.1 Arayüzler")
 d.h3("4.1.1 Figma prototipi")
-d.p("Prototip, analizdeki RAD planını (s. 9) altı ekranla izler. Her ekran bir gereksinim grubunu ve bir kabul testi "
+d.p("Prototip, analizdeki RAD planını (s. 9) altı ekranla izler; 5. ekranın tarih eksik hâli (5b) ve her ekrandan "
+    "açılan okuma ayarı (7) da prototipte yer alır. Her ekran bir gereksinim grubunu ve bir kabul testi "
     "görevini karşılar. Tasarım kararlarının kaynağı analizdeki gözlem (K1–K3), anlaşılabilirlik testi (G1–G10) ve "
     "avukat görüşmeleridir (A1, A2).")
 d.table([
@@ -173,10 +205,15 @@ d.table([
      "FG-08, FG-10, FG-11", "K-2–K-4"],
     ["6 Sonraki adım", "Adli Yardım Bürosu bilgileri ve başvuru yolu; süre geçmiş veya belirsizse yönlendirme.",
      "FG-12, SG-UYR-05", "K-5"],
+    ["7 Okuma ayarı", "Yaş aralığına göre yazı boyutu önerisi, üç yazı boyutu, yüksek kontrast ve sesli okuma; "
+     "her ekrandaki “Aa Okuma ayarı” düğmesinden açılır.", "FOG-02", "—"],
 ], [2.6, 8.4, 3.4, 2.6], caption="Figma ekranları ve karşıladıkları gereksinimler. Görev kodları 4.5.5’teki kabul testine aittir.")
-placeholder_figure("Figma prototipinin altı ekranı.",
-                   "Altı ekranın görüntüsünü buraya yerleştirin (2 × 3 düzen, 16 cm genişlik) ve altına prototipin "
-                   "paylaşım bağlantısını yazın. Tablo 4 ekranlarınızla birebir örtüşmüyorsa tabloyu düzeltin.")
+d.figure(FIGMA / "figma_ekranlar_4x2.png", 15.5, "Figma prototipinin ekranları. Ekranlar çalışan sitenin stil dosyasıyla "
+         "hazırlandı; 4–6. ekranlar web arayüzünün mobil karşılığıdır.")
+d.p("Prototip tıklanabilir: “Devam et” ana akışı (1 → 6), 3. ekrandaki tebliğ tarihi kutusu tarih eksik yolunu "
+    "(3 → 5b → 4) açar; “Belgesiz, elle gir” yükleme adımlarını atlayıp 4. ekrana geçer.")
+link_line("Prototip:", FIGMA_PROTO)
+link_line("Tasarım dosyası:", FIGMA_FILE)
 
 d.h3("4.1.2 Çalışan web arayüzü")
 d.p("Web arayüzü, Figma’daki 4–6. ekranların çalışan karşılığıdır. Belge yükleme ve okuma olmadığı için alanları "
@@ -447,8 +484,8 @@ d.code("""python -m pip install -r requirements.txt
 python -m pytest -v                      # 72 test
 python -m deadline_engine serve          # http://127.0.0.1:8000""")
 d.h2("5.1 Arayüz gerçeklemeleri")
-placeholder_figure("Figma prototipi: son gün ve eksik tarih ekranları (ekran 5).",
-                   "Figma’daki 5. ekranın iki hâlini (son gün gösterildi / tarih eksik) yan yana ekleyin.")
+d.figure(FIGMA / "ekran5_iki_hal.png", 10.5, "Figma prototipi, 5. ekranın iki hâli: son gün gösterildi (solda) ve "
+         "tebliğ tarihi eksik, tarih verilmedi (sağda).")
 d.p("Aşağıdaki görüntüler çalışan web arayüzündendir. “Bugün” tarihi sunum paneliyle sabitlendiği için sonuçlar "
     "testlerdeki değerlerle aynıdır.")
 d.figures_side_by_side([
