@@ -15,8 +15,8 @@ INSERT INTO deadline_rule (rule_id, rule_set_id, code, document_type, action,
     (2, 1, 'SG-SÜR-09', 'BILL_PAYMENT_ORDER', 'Ödeme emrine itiraz (kambiyo senedi)',
      5, 'day', 'İcra mahkemesi', 0, 'İİK m. 168', '2026-01-01', NULL),
     (3, 1, 'SG-SÜR-05', 'CIVIL_JUDGMENT', 'İstinaf başvurusu',
-     2, 'week', 'Bölge adliye mahkemesi (başvuru yolu uzmanla teyit edilecek)', 1,
-     'HMK m. 345', '2026-01-01', NULL);
+     2, 'week', 'Kararı veren mahkeme (dilekçe başka bir yer mahkemesine de verilebilir; dosyayı bölge adliye mahkemesi inceler)', 1,
+     'HMK m. 343, 345', '2026-01-01', NULL);
 
 INSERT INTO judicial_recess (recess_id, start_month_day, end_month_day, extension_days,
     legal_basis, valid_from, valid_to) VALUES
@@ -65,7 +65,7 @@ INSERT INTO calendar_coverage (year, checked_on, note) VALUES
 
 INSERT INTO warning_text (code, template, valid_from) VALUES
     ('SG-UYR-03',
-     'Bu tarih, girdiğiniz tebliğ tarihine ({notification_date}) ve tebliğ şekline ({method}) göre bilgilendirme amacıyla hesaplanmıştır. Usulsüz tebligat veya özel kanun hükümleri sonucu değiştirebilir. İşleminizi son güne bırakmayın ve bir avukatla teyit edin. Avukat tutamıyorsanız baronun ücretsiz Adli Yardım Bürosu''na başvurabilirsiniz.',
+     'Bu tarih, girdiğiniz tebliğ tarihine ({notification_date}) ve tebliğ şekline ({method}) göre bilgilendirme amacıyla hesaplanmıştır. Usulsüz tebligat veya özel kanun hükümleri sonucu değiştirebilir. İşleminizi son güne bırakmamanız ve bir avukatla teyit etmeniz önerilir. Avukat tutamıyorsanız baronun ücretsiz Adli Yardım Bürosu''na başvurabilirsiniz.',
      '2026-12-09');
 
 -- Contact details from the bar's website (checked 16.12.2026):

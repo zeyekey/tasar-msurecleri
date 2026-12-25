@@ -480,8 +480,8 @@ d.table([["Kod", "Belge türü", "İşlem", "Süre", "Başvuru yeri", "Adli tati
     [r[0], types[r[1]], r[2], f"{r[3]} {unit[r[4]]}", r[5], "uygulanır" if r[6] else "uygulanmaz", r[7]]
     for r in F["rules"]
 ], [1.9, 2.8, 2.6, 1.4, 4.1, 1.8, 2.4], size=8, caption="Yayımlanmış kurallar (seed.sql).")
-d.team_note("İstinaf başvuru yeri metni geçicidir (“uzmanla teyit edilecek”). Uzman onayından sonra yeni bir kural seti "
-            "sürümüyle güncelleyin ve bu notu silin.", title="AÇIK NOKTA")
+d.p("İstinaf başvuru yeri HMK m. 343’e göre yazıldı: dilekçe kararı veren mahkemeye veya başka bir yer mahkemesine "
+    "verilir, dosyayı bölge adliye mahkemesi inceler.")
 d.p("Tetikleyicilerin çalıştığını göstermek için bellekteki veri tabanında aşağıdaki işlemleri sırayla denedik. "
     "Mesajlar veri tabanının döndürdüğü metinlerdir:")
 d.table([["Denenen işlem", "Sonuç", "Test"]] + [[a, b, t] for a, b, t in F["demos"]],

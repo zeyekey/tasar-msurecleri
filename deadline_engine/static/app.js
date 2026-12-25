@@ -18,6 +18,21 @@
   const postJson = (path, body) =>
     fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  const DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+  // The browser shows <input type="date"> in its own locale (e.g. 07/13/2026). Echo the
+  // chosen day in Turkish words under each field so day and month cannot be confused.
+  function echoDates() {
+    for (const id of ["event_date", "issue_date", "read_date"]) {
+      const input = $(id), out = $(id + "_echo");
+      if (!input || !out) continue;
+      if (!input.value || input.disabled) { out.textContent = ""; continue; }
+      const [y, m, d] = input.value.split("-").map(Number);
+      const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      out.textContent = `Seçtiğiniz tarih: ${d} ${MONTHS[m - 1]} ${y}, ${DAYS[wd]}`;
+    }
+  }
+  document.addEventListener("input", (e) => { if (e.target.type === "date") echoDates(); });
+  document.addEventListener("change", (e) => { if (e.target.type === "date" || e.target.id === "no_event") echoDates(); });
   // "2026-12-22" -> "22 Aralık 2026": read naturally instead of digit by digit.
   const spokenDate = (isoDate) => {
     const [y, m, d] = isoDate.split("-").map(Number);
@@ -218,6 +233,7 @@
     $("event_date").disabled = false;
     isExample = false;
     updateMethod();
+    echoDates();
   }
 
   // ?today=YYYY-MM-DD fixes "today" without the presenter panel, so the usability test can
@@ -264,6 +280,7 @@
     form.notification_method.value = "STANDARD";
     updateMethod();
     $("event_date").value = iso(yesterday);
+    echoDates();
     $("confirmed").checked = true;
     isExample = true;
     calculate();
@@ -399,6 +416,7 @@
         $("event_date").value = s.ev || "";
         $("issue_date").value = s.iss || "";
         $("read_date").value = s.rd || "";
+        echoDates();
         form.querySelector("details.more").open = !!(s.iss || s.rd);
         $("today").value = s.today;
         show(2);

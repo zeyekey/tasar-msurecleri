@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Figma ekranları · Tebligat Süre Asistanı</title>
+<!-- Source for the Figma prototype: 6 screens (+ the "date missing" state of screen 5),
+     styled with the working site's stylesheet. Import with the html.to.design plugin,
+     or import each frame from png/. All data is fictional. -->
+<link rel="stylesheet" href="../../deadline_engine/static/style.css">
+<style>
+  html { font-size: 16px; }
+  body { background: #e4e8ee; padding: 32px; }
+  .board { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
+  .frame-wrap { width: 390px; }
+  .frame-label { font: 700 14px/1.3 system-ui, sans-serif; color: #18202e; margin: 0 0 8px; }
+  .frame-label span { font-weight: 400; color: #5a6478; }
+  .frame { width: 390px; height: 844px; overflow: hidden; background: var(--bg); border-radius: 28px;
+           box-shadow: 0 8px 30px rgba(0,0,0,.18); display: flex; flex-direction: column; }
+  .frame .site-header .inner { padding: 12px 16px; gap: 8px; }
+  .frame .site-name { font-size: .98rem; }
+  .frame .site-header nav { display: none; }
+  .frame .body { flex: 1; padding: 14px 14px 0; overflow: hidden; }
+  .frame .panel { margin-bottom: 0; }
+  .frame .card { padding: 16px; }
+  .frame .stepper li { padding: 10px 8px; font-size: .74rem; gap: 5px; }
+  .frame .stepper li::before { width: 22px; height: 22px; font-size: .7rem; }
+  .frame h2 { font-size: 1.08rem; }
+  .frame .lead { margin-bottom: 14px; font-size: .92rem; }
+  .frame .choice { padding: 10px 12px; }
+  .frame .buttons { margin-top: 14px; }
+  .frame .btn { padding: 11px 16px; }
+  .frame .result-body { padding: 14px 16px; }
+  .frame .status-head { padding: 12px 16px; }
+  .frame .big-date { font-size: 2.1rem; }
+  .frame table.kv { font-size: .82rem; }
+  .frame table.kv th { width: 38%; }
+  .frame .note { font-size: .82rem; padding: 10px 12px; margin-top: 12px; }
+  .frame .step-actions { padding: 12px 16px; }
+  .info-list { margin: 0 0 12px; padding-left: 18px; font-size: .88rem; }
+  .info-list li { margin-bottom: 6px; }
+  .upload { display: grid; gap: 10px; margin: 4px 0 14px; }
+  .upload .opt { display: flex; gap: 12px; align-items: center; border: 2px dashed var(--brand);
+                 border-radius: 10px; padding: 16px 14px; background: var(--soft); font-weight: 700; color: var(--brand); }
+  .upload .opt svg { flex: none; }
+  .upload .opt small { display: block; font-weight: 400; color: var(--muted); }
+  .src { border-left: 4px solid var(--focus); background: #fff8e1; padding: 10px 12px; border-radius: 6px;
+         font-size: .9rem; margin: 8px 0 12px; }
+  .src mark { background: #ffe08a; padding: 0 2px; }
+  .src small { display: block; color: var(--muted); font-size: .76rem; margin-top: 4px; }
+  .read-row { display: flex; justify-content: space-between; align-items: center; gap: 8px;
+              border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--card); }
+  .read-row b { display: block; font-size: .76rem; color: var(--muted); font-weight: 600; }
+  .tag { font-size: .72rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: var(--ok-bg); color: var(--ok); white-space: nowrap; }
+  .tag.warn { background: var(--warn-bg); color: var(--warn); }
+  .fake-date { font: inherit; padding: 9px 12px; border: 1px solid #98a2b3; border-radius: 6px; background: var(--card); width: 200px; }
+  .feedback { display: flex; gap: 8px; align-items: center; font-size: .85rem; color: var(--muted); margin-top: 12px; }
+  .feedback span { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: var(--card); color: var(--ink); }
+  .hotspot { outline: 3px dashed #e5484d; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<div class="board">
+
+<!-- ======================= 1. BİLGİLENDİRME ======================= -->
+<div class="frame-wrap"><p class="frame-label">1 · Bilgilendirme <span>FG-14 · FOG-07 · FOG-12</span></p>
+<div class="frame" id="ekran-1">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel"><section class="card">
+    <h2>Belgenizi yüklemeden önce</h2>
+    <p class="lead">Belgeniz yalnız size açıklama yapmak ve son günü hesaplamak için kullanılır.</p>
+    <ul class="info-list">
+      <li><b>Ne işlenir:</b> belgenin fotoğrafı veya PDF'i ve içindeki metin.</li>
+      <li><b>Saklama:</b> görüntü işlem bitince silinir; hesap bilgileri yalnız bu oturumda tutulur.</li>
+      <li><b>Aktarım:</b> sadeleştirme için metin, ad ve kimlik numarası gibi kişisel bilgiler gizlendikten sonra dil hizmetine gönderilir.</li>
+      <li>Bu araç hukuki görüş vermez, avukatın yerini tutmaz.</li>
+    </ul>
+    <label class="check"><input type="checkbox" checked> Aydınlatma metnini okudum.</label>
+    <label class="check"><input type="checkbox"> Belge metninin dil hizmetine gönderilmesine açık rıza veriyorum. <span class="muted">(Rıza vermezseniz bilgileri elle girerek devam edebilirsiniz.)</span></label>
+    <div class="buttons">
+      <span class="btn wide hotspot">Devam et</span>
+      <span class="btn secondary wide">Belgesiz, elle gir</span>
+    </div>
+  </section></div></div>
+</div></div>
+
+<!-- ======================= 2. YÜKLEME ======================= -->
+<div class="frame-wrap"><p class="frame-label">2 · Yükleme <span>FG-01 · FG-02 · FG-03 · SG-UYR-07</span></p>
+<div class="frame" id="ekran-2">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel"><section class="card">
+    <h2>Belgeyi ekleyin</h2>
+    <p class="lead">Sayfanın tamamı görünsün, ışık yeterli olsun.</p>
+    <div class="upload">
+      <div class="opt hotspot"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h3l2-3h6l2 3h3v13H4z"/><circle cx="12" cy="13" r="4"/></svg><div>Fotoğraf çek<small>Kâğıt tebligat veya ödeme emri</small></div></div>
+      <div class="opt"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg><div>PDF seç<small>e-Tebligat veya e-Devlet belgesi</small></div></div>
+    </div>
+    <div class="note warn"><b>Belge okunamadı.</b> Tarih satırı bulanık görünüyor. Lütfen belgeyi düz bir yüzeye koyup yeniden çekin.<div class="buttons" style="margin-top:10px"><span class="btn">Yeniden çek</span></div></div>
+  </section></div></div>
+</div></div>
+
+<!-- ======================= 3. AÇIKLAMA ======================= -->
+<div class="frame-wrap"><p class="frame-label">3 · Açıklama <span>FG-04 · FG-05 · FG-13 · FOG-06</span></p>
+<div class="frame" id="ekran-3">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel">
+    <ol class="stepper"><li class="on"><span>Açıklama</span></li><li><span>Doğrula</span></li><li><span>Sonuç</span></li></ol>
+    <section class="card">
+    <h2>Bu belge ne bildiriyor?</h2>
+    <p style="margin:0 0 6px">Bu belge, bir ödeme emridir. Borca <b>7 gün içinde itiraz edebileceğinizi</b> bildiriyor.</p>
+    <div class="src">"…işbu ödeme emrinin <mark>tebliğinden itibaren yedi gün içinde</mark> icra dairesine itiraz edebilirsiniz…"<small>Belgedeki kaynak cümle · 2. paragraf</small></div>
+    <div class="read-row"><div><b>İşlem</b>Ödeme emrine itiraz</div><span class="tag">Belgede var</span></div>
+    <div class="read-row"><div><b>Süre</b>7 gün</div><span class="tag">Belgede var</span></div>
+    <div class="read-row"><div><b>Tebliğ tarihi</b>Belgede yazmıyor</div><span class="tag warn">Sizden sorulacak</span></div>
+    <div class="buttons"><span class="btn secondary">🔊 Sesli oku</span><span class="btn hotspot">Devam et</span></div>
+    <div class="feedback">Açıklama anlaşılır mıydı? <span>Evet</span><span>Hayır</span></div>
+  </section></div></div>
+</div></div>
+
+<!-- ======================= 4. DOĞRULAMA ======================= -->
+<div class="frame-wrap"><p class="frame-label">4 · Doğrulama <span>FG-06 · FG-07 · FG-16 · SG-UYR-02</span></p>
+<div class="frame" id="ekran-4">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel">
+    <ol class="stepper"><li class="done"><span>Açıklama</span></li><li class="on"><span>Doğrula</span></li><li><span>Sonuç</span></li></ol>
+    <section class="card">
+    <div class="read-row"><div><b>Belge türü (belgeden okundu)</b>Ödeme emri · genel haciz</div><span class="linklike">Düzelt</span></div>
+    <fieldset style="margin-bottom:14px"><legend>Belge size nasıl ulaştı?</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="m4" checked> Elden teslim edildi</label>
+        <label class="choice"><input type="radio" name="m4"> e-Tebligat ile geldi</label>
+        <label class="choice"><input type="radio" name="m4"> Kapıya ihbarname yapıştırıldı</label>
+      </div></fieldset>
+    <label class="field">Belge size hangi gün teslim edildi?</label>
+    <div class="fake-date">07.12.2026</div>
+    <p class="date-echo">Seçtiğiniz tarih: 7 Aralık 2026, Pazartesi</p>
+    <p class="hint" style="margin-top:8px">Belgedeki 02.12.2026 <b>düzenleme tarihidir</b>; süreyi başlatmaz.</p>
+    <label class="check confirm"><input type="checkbox" checked> Bilgileri belgemle karşılaştırdım, doğru.</label>
+    <div class="buttons" style="margin-top:12px"><span class="btn wide hotspot">Son günü hesapla</span></div>
+  </section></div></div>
+</div></div>
+
+<!-- ======================= 5a. SON GÜN ======================= -->
+<div class="frame-wrap"><p class="frame-label">5 · Son gün <span>FG-08 · FG-09 · FG-10 · FG-11</span></p>
+<div class="frame" id="ekran-5">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel st-OK urgency-yellow">
+    <ol class="stepper"><li class="done"><span>Açıklama</span></li><li class="done"><span>Doğrula</span></li><li class="on"><span>Sonuç</span></li></ol>
+    <div class="status-head"><span class="dot">✓</span><h2>Son gün hesaplandı</h2></div>
+    <div class="result-body">
+      <p class="muted" style="margin:0">İşlem için son gün</p>
+      <div class="deadline"><span class="big-date">14.12.2026</span></div>
+      <div class="days"><span class="urgency-pill">Süre yaklaşıyor</span> 6 gün kaldı</div>
+      <table class="kv">
+        <tr><th>Fiziksel başvuru</th><td>14.12.2026 mesai bitimine kadar (icra dairesinde)</td></tr>
+        <tr><th>Elektronik başvuru</th><td>14.12.2026 saat 23.59'a kadar (UYAP)</td></tr>
+        <tr><th>Başvuru yeri</th><td>İcra dairesi</td></tr>
+        <tr><th>Dayanak</th><td>07.12.2026 elden teslim · İİK m. 62</td></tr>
+      </table>
+      <div class="note warn"><b>Önemli:</b> Bu tarih, girdiğiniz tebliğ tarihine ve tebliğ şekline göre bilgilendirme amacıyla hesaplanmıştır. Usulsüz tebligat veya özel kanun hükümleri sonucu değiştirebilir. <span class="linklike hotspot">Adli yardım bilgisi ›</span></div>
+      <div class="buttons"><span class="btn green">📅 Takvime ekle</span><span class="btn secondary">Sesli oku</span></div>
+    </div>
+  </div></div>
+</div></div>
+
+<!-- ======================= 5b. TARİH EKSİK ======================= -->
+<div class="frame-wrap"><p class="frame-label">5b · Son gün: tarih eksik <span>FG-08 · SG-UYR-01 · SG-UYR-02</span></p>
+<div class="frame" id="ekran-5b">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel st-NEEDS_INPUT">
+    <ol class="stepper"><li class="done"><span>Açıklama</span></li><li class="done"><span>Doğrula</span></li><li class="on"><span>Sonuç</span></li></ol>
+    <div class="status-head"><span class="dot">!</span><h2>Hesap için bilgi eksik</h2></div>
+    <div class="result-body">
+      <p style="margin-top:0">Belgede tebliğ ile ilgili tarih bulunamadı. Belgedeki 02.12.2026 <b>düzenleme tarihidir</b> ve süreyi başlatmaz.</p>
+      <p>Belgenin size teslim edildiği günü biliyorsanız girin; son gün ondan sonra hesaplanır.</p>
+      <div class="note info">Avukat tutamıyorsanız baronun Adli Yardım Bürosu ücretsiz destek sağlayabilir. <span class="linklike">Nasıl başvurulur?</span></div>
+      <div class="buttons"><span class="btn hotspot">Teslim tarihini gir</span><span class="btn secondary">Sesli oku</span></div>
+    </div>
+  </div></div>
+</div></div>
+
+<!-- ======================= 6. SONRAKİ ADIM ======================= -->
+<div class="frame-wrap"><p class="frame-label">6 · Sonraki adım <span>FG-12 · SG-UYR-05</span></p>
+<div class="frame" id="ekran-6">
+  <header class="site-header"><div class="inner"><span class="site-name">Tebligat Süre Asistanı<small>Öğrenci projesi · Resmî bir hizmet değildir</small></span><span class="prefs">Aa Okuma ayarı</span></div></header>
+  <div class="body"><div class="panel"><section class="card">
+    <h2>Adli Yardım Bürosu'na başvuru</h2>
+    <p class="lead" style="margin-bottom:10px">Avukat tutamıyorsanız baronun Adli Yardım Bürosu ücretsiz avukat desteği sağlayabilir.</p>
+    <div class="note warn" style="margin-top:0">Başvurunuz değerlendirilirken belgenizdeki süre işlemeye devam edebilir. Erken başvurun.</div>
+    <div class="contact" style="margin-top:12px;font-size:.88rem">
+      <p><b>Eskişehir Barosu Adli Yardım Bürosu</b></p>
+      <p>Eskişehir Adalet Sarayı, Z-27 no'lu oda</p>
+      <p>Telefon: <span class="linklike">0 222 240 14 00</span></p>
+      <p>E-posta: <span class="linklike">bilgi@eskisehirbarosu.org.tr</span></p>
+    </div>
+    <h2 style="margin-top:14px;font-size:.98rem">Yanınıza alın</h2>
+    <ul class="info-list">
+      <li>T.C. kimlik kartı fotokopisi</li>
+      <li>Gelir belgesi ve gelir testi sonucu</li>
+      <li>Tebligat belgeniz</li>
+    </ul>
+    <p class="muted" style="margin:0">Telefonla veya sözlü başvuru kabul edilmez. Bu site sizin adınıza başvuru yapmaz.</p>
+    <div class="buttons"><span class="btn secondary wide hotspot">Başa dön</span></div>
+  </section></div></div>
+</div></div>
+
+</div>
+</body>
+</html>
