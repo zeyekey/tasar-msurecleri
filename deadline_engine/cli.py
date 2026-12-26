@@ -10,6 +10,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import date
 from pathlib import Path
@@ -48,7 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve = sub.add_parser("serve", help="start the local web interface")
     p_serve.add_argument("--db", type=Path, default=None,
                          help="optional SQLite file; by default the database is kept in memory")
-    p_serve.add_argument("--port", type=int, default=8000)
+    p_serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")),
+                         help="TCP port (default: $PORT or 8000)")
+    p_serve.add_argument("--host", default="127.0.0.1",
+                         help="127.0.0.1 = this computer only (default); 0.0.0.0 when deployed online")
     return parser
 
 
@@ -63,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "serve":
         from .web import serve  # imported lazily so the CLI stays light
-        serve(args.db, args.port)
+        serve(args.db, args.port, args.host)
         return 0
 
     if not args.db.exists():

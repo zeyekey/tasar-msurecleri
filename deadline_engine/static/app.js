@@ -229,9 +229,13 @@
     if (e.target.id === "no_event") $("event_date").disabled = e.target.checked;
   });
   function resetForm() {
+    // The upload consent lives inside the form; keep the user's choice across resets.
+    const consent = $("ocr-consent") ? $("ocr-consent").checked : false;
     form.reset();
+    if ($("ocr-consent")) $("ocr-consent").checked = consent;
     $("event_date").disabled = false;
     isExample = false;
+    clearSources();
     updateMethod();
     echoDates();
   }
@@ -288,6 +292,96 @@
   for (const slotId of ["example-1", "example-2"]) {
     const slot = $(slotId);
     if (slot) slot.onclick = loadExample;
+  }
+
+  // ------------------------------------------------- document upload (OCR)
+  // The file is sent once to /api/extract, read in memory on the server and discarded.
+  // The answer only pre-fills the form: the user still checks every field and ticks the
+  // confirmation before anything is calculated (FG-07).
+  const DOC_LABELS = {
+    GENERAL_PAYMENT_ORDER: "Ödeme emri", BILL_PAYMENT_ORDER: "Kambiyo ödeme emri",
+    CIVIL_JUDGMENT: "Mahkeme kararı", OUT_OF_SCOPE: "Başka bir belge", UNKNOWN: "Belirlenemedi",
+  };
+  const METHOD_LABELS = { STANDARD: "Elden teslim", ELECTRONIC: "e-Tebligat", DOOR_AFFIX: "Kapıya yapıştırma" };
+  const SRC_IDS = ["src_document_type", "src_notification_method", "src_event_date", "src_issue_date", "src_read_date"];
+  const trDate = (isoDate) => isoDate.split("-").reverse().join(".");
+
+  function clearSources() {
+    for (const id of SRC_IDS) { const n = $(id); if (n) { n.hidden = true; n.replaceChildren(); } }
+    const st = $("upload-status"); if (st) st.replaceChildren();
+  }
+  function showSource(id, cand, shown) {
+    const n = $(id);
+    if (!n || !cand) return;
+    n.hidden = false;
+    n.className = "from-doc" + (cand.certain ? "" : " uncertain");
+    n.replaceChildren(
+      el("b", { text: cand.certain ? "Belgeden okundu: " : "Emin olamadık, lütfen kontrol edin: " }),
+      shown ? `${shown} · ` : "",
+      cand.source_line ? el("q", { text: cand.source_line }) : "");
+  }
+  function uploadStatus(kind, ...parts) {
+    $("upload-status").className = "upload-status " + kind;
+    $("upload-status").replaceChildren(...parts.map((p) => (typeof p === "string" ? el("p", { text: p }) : p)));
+  }
+
+  function applyExtraction(x) {
+    resetForm();
+    if (x.document_type && x.document_type.value !== "UNKNOWN") form.document_type.value = x.document_type.value;
+    if (x.notification_method) form.notification_method.value = x.notification_method.value;
+    updateMethod();
+    if (x.event_date) $("event_date").value = x.event_date.value;
+    if (x.issue_date) $("issue_date").value = x.issue_date.value;
+    if (x.read_date) $("read_date").value = x.read_date.value;
+    if (x.issue_date || x.read_date) form.querySelector("details.more").open = true;
+    echoDates();
+
+    if (x.document_type) showSource("src_document_type", x.document_type, DOC_LABELS[x.document_type.value]);
+    if (x.notification_method) showSource("src_notification_method", x.notification_method, METHOD_LABELS[x.notification_method.value]);
+    if (x.event_date) showSource("src_event_date", x.event_date, trDate(x.event_date.value));
+    if (x.issue_date) showSource("src_issue_date", x.issue_date, trDate(x.issue_date.value));
+    if (x.read_date) showSource("src_read_date", x.read_date, trDate(x.read_date.value));
+
+    const notes = [];
+    if (x.unreadable.length) {
+      uploadStatus("warn", "Fotoğraf yeterince net okunamadı. Daha aydınlık bir yerde, belgeyi düz tutarak yeniden çekin ya da bilgileri aşağıya kendiniz girin.");
+      return;
+    }
+    if (x.period_expression) notes.push(el("p", {}, "Belgede yazan süre: ", el("q", { text: x.period_expression.source_line })));
+    if (!x.event_date) notes.push("Belgede tebliğ tarihi bulunamadı. Düzenleme tarihi süreyi başlatmaz; tebliğ tarihini biliyorsanız aşağıya girin.");
+    if (x.unlabeled_dates.length) {
+      notes.push(`Belgede ne olduğu belli olmayan tarihler de var (${x.unlabeled_dates.map((c) => trDate(c.value)).join(", ")}); bunları otomatik kullanmadık.`);
+    }
+    notes.push("Lütfen aşağıdaki her alanı belgenizle karşılaştırın ve onay kutusunu işaretleyin.");
+    uploadStatus("ok", el("p", {}, el("b", { text: "Belge okundu. " }), x.text_source === "pdf_text" ? "PDF metninden alındı." : "Fotoğraftan okundu."), ...notes);
+  }
+
+  async function uploadDocument(file) {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { uploadStatus("warn", "Dosya 10 MB'tan büyük. Daha küçük bir fotoğraf deneyin."); return; }
+    uploadStatus("busy", "Belge okunuyor…");
+    try {
+      const res = await fetch("/api/extract?consent=1", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) applyExtraction(data);
+      else if (res.status === 415) uploadStatus("warn", "Bu dosya türü okunamıyor. JPEG, PNG veya PDF yükleyin.");
+      else if (res.status === 413) uploadStatus("warn", "Dosya 10 MB'tan büyük.");
+      else if (res.status === 429) uploadStatus("warn", "Kısa sürede çok fazla belge yüklendi. Birkaç dakika sonra tekrar deneyin.");
+      else uploadStatus("warn", "Belge okunamadı. Bilgileri aşağıya kendiniz girebilirsiniz.");
+    } catch {
+      uploadStatus("warn", "Sunucuya ulaşılamadı.");
+    } finally {
+      $("doc-file").value = "";  // the browser forgets the file too
+    }
+  }
+
+  if ($("upload-box")) {
+    fetch("/api/ocr-status").then((r) => r.json()).then((st) => { $("upload-box").hidden = !st.available; }).catch(() => {});
+    $("ocr-consent").addEventListener("change", (e) => {
+      $("doc-file").disabled = !e.target.checked;
+      $("file-label").setAttribute("aria-disabled", String(!e.target.checked));
+    });
+    $("doc-file").addEventListener("change", (e) => uploadDocument(e.target.files[0]));
   }
 
   // ------------------------------------------------- rendering

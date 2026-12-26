@@ -169,3 +169,77 @@ def test_t71_unwritable_db_path_gives_clear_error(tmp_path: Path) -> None:
 
     with pytest.raises(DatabaseUnavailable, match="açılamadı"):
         create_server(tmp_path / "missing-folder" / "demo.db", port=0)
+
+
+# --------------------------------------------------------------------------- uploads (OCR)
+def post_bytes(url: str, data: bytes) -> tuple[int, bytes]:
+    """POST raw bytes, as the page does for an uploaded file."""
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/octet-stream"})
+    try:
+        with urllib.request.urlopen(req) as res:
+            return res.status, res.read()
+    except urllib.error.HTTPError as err:
+        return err.code, err.read()
+
+
+def test_t94_upload_needs_consent(base_url: str) -> None:
+    """T-94: no upload is processed without the consent flag (FG-14)."""
+    status, _ = post_bytes(base_url + "/api/extract", b"%PDF-1.7")
+    assert status == 400
+
+
+def test_t95_upload_wrong_type_and_size(base_url: str) -> None:
+    """T-95: other file types (415) and files over 10 MB (413) are refused."""
+    from deadline_engine import ocr
+
+    status, _ = post_bytes(base_url + "/api/extract?consent=1", b"MZ\x90\x00 program")
+    assert status == 415
+    status, _ = post_bytes(base_url + "/api/extract?consent=1", b"%PDF" + b"0" * ocr.MAX_UPLOAD_BYTES)
+    assert status == 413
+
+
+def test_t96_upload_reads_fictional_photo(base_url: str) -> None:
+    """T-96: an uploaded photo returns suggestions, not the document text (FOG-07)."""
+    from tests.test_ocr import FONT, GENERAL_STANDARD, _render_png
+    from deadline_engine import ocr
+
+    if not ocr.ocr_status()["available"] or FONT is None:
+        pytest.skip("OCR not available")
+    status, body = post_bytes(base_url + "/api/extract?consent=1", _render_png(GENERAL_STANDARD))
+    data = json.loads(body)
+    assert status == 200
+    assert data["document_type"]["value"] == "GENERAL_PAYMENT_ORDER"
+    assert data["event_date"]["value"] == "2026-12-07"
+    assert "Kurgusal Borçlu" not in body.decode("utf-8")
+
+
+def test_t97_ocr_unavailable_is_reported(base_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """T-97: without OCR the endpoint answers 501 and the page falls back to typing."""
+    from deadline_engine import ocr
+
+    def unavailable(_: bytes) -> None:
+        raise ocr.OcrUnavailable("Tesseract program not found")
+
+    monkeypatch.setattr(ocr, "read_document", unavailable)
+    status, _ = post_bytes(base_url + "/api/extract?consent=1", b"\x89PNG\r\n\x1a\n....")
+    assert status == 501
+
+
+def test_t98_rate_limiter() -> None:
+    """T-98: more than the allowed uploads in the window are refused, then allowed again."""
+    from deadline_engine.web import RateLimiter
+
+    limiter = RateLimiter(limit=3, window_seconds=60)
+    assert [limiter.allow("a", now=t) for t in (0, 1, 2, 3)] == [True, True, True, False]
+    assert limiter.allow("b", now=3) is True
+    assert limiter.allow("a", now=62) is True
+
+
+def test_t99_security_headers_and_ocr_status(base_url: str) -> None:
+    """T-99: pages send security headers; /api/ocr-status answers with a boolean."""
+    with urllib.request.urlopen(base_url + "/") as res:
+        assert "default-src 'self'" in res.headers["Content-Security-Policy"]
+        assert res.headers["X-Frame-Options"] == "DENY"
+        assert res.headers["Referrer-Policy"] == "no-referrer"
+    with urllib.request.urlopen(base_url + "/api/ocr-status") as res:
+        assert isinstance(json.loads(res.read())["available"], bool)

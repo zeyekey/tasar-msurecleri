@@ -4,7 +4,7 @@
 
 Part of the ESOGÜ Tasarım Süreçleri project *"Yapay Zekâ Destekli Hukuk ve Süreç Asistanı Botu"* (Section B, Group 1).
 
-This module turns fields that were read from a legal document and **confirmed by the user** into a last day, or explains why it will not give one. It implements the rules from the analysis report (SG-SÜR-01..09, SG-UYR-01..07). It does not do OCR or language-model work; those stay in the Figma prototype and the analysis trial.
+This module turns fields that were read from a legal document and **confirmed by the user** into a last day, or explains why it will not give one. It implements the rules from the analysis report (SG-SÜR-01..09, SG-UYR-01..07). It can also read an uploaded photo or PDF of the document with OCR and pre-fill the form (optional, see "Document upload (OCR)"); the user still checks and confirms every field. It does no language-model work.
 
 > All examples and test data are fictional. The output is informational and is not legal advice.
 
@@ -12,16 +12,17 @@ This module turns fields that were read from a legal document and **confirmed by
 
 - Python 3.11 or newer (uses `enum.StrEnum`)
 - `pytest` and `pytest-cov` only for the tests (`requirements.txt`)
-- No other dependencies: the database is SQLite from the standard library
+- No other dependencies for the calculator: the database is SQLite from the standard library
+- Optional, for document upload: the packages in `requirements-ocr.txt` and the Tesseract program with Turkish (see "Document upload (OCR)")
 
-GitHub Actions runs the tests on Python 3.11, 3.12 and 3.13 for every push (`.github/workflows/tests.yml`).
+GitHub Actions runs the tests on Python 3.11, 3.12 and 3.13 for every push (`.github/workflows/tests.yml`). To run the OCR tests there too, replace that file with `tests.yml.proposed` (it also installs Tesseract with Turkish); without it the OCR tests are skipped in CI.
 
 ## Quick start
 
 ```bash
 cd tasar-msurecleri
 python -m pip install -r requirements.txt
-python -m pytest -v                               # 72 tests
+python -m pytest -v                               # 105 tests (OCR tests are skipped without Tesseract)
 
 # Web interface (recommended for the demo)
 python -m deadline_engine serve                   # then open http://127.0.0.1:8000 (add ?demo for presenter tools)
@@ -72,6 +73,49 @@ API, used by the page and by `tests/test_web.py`:
 | POST | `/api/calculate` | JSON fields of `CaseInput` + optional `today` | Result as JSON |
 | POST | `/api/ics` | Same | `.ics` file, or 409 if no date was shown |
 
+## Document upload (OCR)
+
+On step 2 the page offers "Belgenizi yükleyin" when OCR is available on the server (`GET /api/ocr-status`). The user ticks the consent box (FG-14), then takes a photo or picks a JPEG, PNG, WEBP, TIFF or PDF file (max. 10 MB).
+
+How it works (`deadline_engine/ocr.py`):
+
+1. **PDF with a text layer** (e.g. downloaded from e-Devlet/UYAP): the text is taken directly, no OCR.
+2. **Photo or scanned PDF**: Tesseract (`tur`) reads the raw image. If the reading is incomplete or its mean word confidence is below 88, the page is cut out of the photo, straightened, cleaned (screen patterns, uneven light) and read again; sideways and upside-down photos are turned (FG-02). A date that two readings disagree on, or that was seen only once in a weaker reading, is shown as "Emin olamadık, lütfen kontrol edin".
+3. **Field rules**: the document type comes from the title (`ÖDEME EMRİ`, `KAMBİYO`, `HUKUK MAHKEMESİ` + `GEREKÇELİ KARAR`, out-of-scope courts) (FG-16); the method of service from cues such as `e-Tebligat`, `21/1`, `kapısına yapıştır`, `Tebliğ tarihi`; each date is classified **only by the label on its own line** (düzenleme / okunma / yapıştırma / elektronik adrese ulaşma / tebliğ tarihi). The event date is picked to match the method (SG-SÜR-07, -08). The issue date is kept separate and never used as the start (SG-UYR-02). Dates without a label are listed but never assigned (SG-UYR-01).
+4. **The page pre-fills the form** and shows, under each field, the line it came from ("Belgeden okundu: …"), or "Emin olamadık, lütfen kontrol edin" when cues conflict. The objection/appeal period sentence is quoted. The confirmation box stays **unticked**: nothing is calculated until the user checks and confirms (FG-07). If the photo is unclear, the page asks for a new photo or manual entry (FG-03, SG-UYR-07).
+
+Privacy (FOG-07): the file is read in memory and discarded; nothing is written to disk or logged, and the response contains only the field suggestions, not the document text.
+
+**Install OCR on Windows:**
+
+1. Install Tesseract from https://github.com/UB-Mannheim/tesseract/wiki and tick **Turkish** under "Additional language data" during setup (default folder `C:\Program Files\Tesseract-OCR`, found automatically; otherwise set `TESSERACT_CMD`).
+2. `python -m pip install -r requirements-ocr.txt`
+3. `python -m deadline_engine serve` should print `Belge okuma (OCR): açık`.
+
+Without these the site works as before and simply hides the upload box.
+
+**Fictional sample documents** for the demo and the usability test are in `docs/ornek-belgeler/` (PNG, phone-style JPEG, a PDF with a text layer, and one without a service date). Every file carries a red "KURGUSAL ÖRNEK – GERÇEK BELGE DEĞİLDİR" banner. Regenerate them with `python scripts/make_sample_documents.py`.
+
+**Limits:** tested on clean and simulated phone photos of the fictional samples, not on real documents. Real forms (stamps, handwriting, folded paper, perspective) will be harder; measure this in the usability test with a few real, anonymised documents.
+
+## Online
+
+The same server can run on a hosting service so that anyone can open it from a phone, without Python. The repository contains a `Dockerfile` (Python 3.12 + Tesseract with Turkish + OCR packages) and a `render.yaml` blueprint for [Render](https://render.com)'s free plan.
+
+1. Create a Render account (free) and sign in with GitHub.
+2. **New + → Blueprint**, pick this repository, confirm. Render builds the Docker image and gives an address such as `https://tebligat-sure-asistani.onrender.com`.
+3. Every push to the main branch redeploys automatically.
+
+Notes:
+
+- The repository is private and belongs to `zeyekey`, so Render must be connected **from that GitHub account** (or the repository made public).
+- On the free plan the service sleeps after about 15 minutes without visitors; the first visit after that takes about a minute. Open the page a few minutes before the presentation.
+- Online, `--host 0.0.0.0` and `$PORT` are used (see the Dockerfile). Locally the default stays `127.0.0.1`.
+- Protections in place: uploads need consent, max. 10 MB, file type checked by signature, 20 uploads per 10 minutes per visitor, at most 2 OCR jobs at a time, security headers (Content-Security-Policy, no framing, no referrer), no logging of request bodies.
+- Online, uploaded documents leave the user's phone and are processed on the host's server (in memory, not stored). The consent text on the page says so. Use the fictional samples in demos; tell test users not to upload documents with real personal data unless they accept this.
+
+Any Docker host works the same way (e.g. Hugging Face Spaces with `PORT=7860`).
+
 ## Command-line options (`calc`)
 
 | Option | Values |
@@ -98,7 +142,8 @@ tasar-msurecleri/
 │   ├── notification.py  # date of service per method of service (Strategy)
 │   ├── ics.py           # .ics reminder
 │   ├── cli.py           # command-line demo
-│   ├── web.py           # local web server and JSON API
+│   ├── ocr.py           # reading uploaded photos/PDFs, field suggestions
+│   ├── web.py           # web server and JSON API
 │   └── static/          # web site, no external files or CDNs
 │       ├── index.html       # deadline calculator
 │       ├── adli-yardim.html # legal aid page
@@ -108,15 +153,19 @@ tasar-msurecleri/
 │   ├── schema_sqlite.sql    # runnable schema, triggers and constraints
 │   ├── seed.sql             # rules, 2026–2027 holidays, warning text
 │   └── schema_postgres.sql  # design of the real system (report 4.2)
-├── tests/                   # 72 unit, database and web tests
+├── tests/                   # 105 unit, database, web and OCR tests
 ├── docs/
 │   ├── test-cases.md            # test tables for report 4.5 and 5.3
 │   ├── test-run.txt             # last pytest run with coverage
 │   ├── diagrams/                # PlantUML sources and PNGs (class, sequence, state, E/R)
 │   ├── screenshots/             # web interface screenshots used in the report
+│   ├── ornek-belgeler/          # fictional sample documents for the upload demo
 │   └── kullanilabilirlik-testi/ # usability test protocol (.docx) and record form (.xlsx)
+├── scripts/make_sample_documents.py  # generates docs/ornek-belgeler
 ├── scripts/docs/            # scripts that generate the documents below (see "Regenerating the documents")
-└── teslim/                  # design and implementation report (.docx) and presentation (.pptx)
+├── teslim/                  # design and implementation report (.docx) and presentation (.pptx)
+├── requirements-ocr.txt     # optional OCR packages
+├── Dockerfile, render.yaml  # running the site online
 ```
 
 ## Regenerating the documents
@@ -158,7 +207,7 @@ These are coded conservatively and must be confirmed by a lawyer before the demo
 1. **Half-day holidays** (arife, 28 October): the engine does **not** extend a deadline that ends on one; it flags it instead.
 2. **Saturday** is treated as a non-working day for rolling the last day forward.
 3. **"Very little time left"** (SG-UYR-05) is set to fewer than 2 days (`DEFAULT_MIN_DAYS_LEFT` in `engine.py`). This is a team decision.
-4. **Where to file an istinaf appeal**: the authority text in `seed.sql` is a placeholder.
+4. **Where to file an istinaf appeal**: now the court that gave the judgment (HMK m. 343). Have a lawyer confirm the wording.
 5. **Religious holiday dates for 2026–2027** come from press reports of the Diyanet calendar. Check them against the official calendar.
 6. **Legal aid contact details and document list** were taken from the Eskişehir Barosu website on 16.12.2026. Phone, e-mail and address are the bar's general contacts; the site gives no office-specific ones. Re-check before the presentation.
 

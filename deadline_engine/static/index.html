@@ -46,7 +46,7 @@
       <h2>Sayfayı size göre ayarlayalım</h2>
       <p class="lead">İsterseniz bu adımı atlayıp doğrudan başlayabilirsiniz.</p>
       <div id="prefs-slot"></div>
-      <p class="muted" style="margin:0">Girdiğiniz bilgiler kaydedilmez. Bu araç hukuki görüş vermez, avukatın yerini tutmaz.</p>
+      <p class="muted" style="margin:0">Girdiğiniz bilgiler ve yüklediğiniz belgeler kaydedilmez. Bu araç hukuki görüş vermez, avukatın yerini tutmaz.</p>
       <div class="buttons">
         <button class="btn" id="go2" type="button">Başla</button>
         <button class="btn secondary" id="example-1" type="button">Örnek sonucu göster</button>
@@ -58,6 +58,19 @@
       <p class="lead">Belgenize bakarak seçin. Emin değilseniz "Emin değilim" deyin.
         Belgeniz yanınızda değil mi? <button class="linklike" id="example-2" type="button">Kurgusal bir örnekle deneyin</button>.</p>
 
+      <!-- Upload (FG-01..FG-05, FG-14): shown only when OCR is available on the server -->
+      <section class="upload" id="upload-box" hidden>
+        <h3>Belgenizi yükleyin <span class="muted">(isteğe bağlı)</span></h3>
+        <p class="hint">Fotoğraf veya PDF yükleyin; aşağıdaki alanları sizin için dolduralım. Her bilgiyi siz kontrol edip onaylarsınız.</p>
+        <label class="check"><input type="checkbox" id="ocr-consent">
+          <span>Belgemin okunmak için gönderilmesini kabul ediyorum. Belge <b>kaydedilmez</b>; okunduktan hemen sonra silinir.</span></label>
+        <label class="btn secondary upload-btn" id="file-label" aria-disabled="true">
+          <input type="file" id="doc-file" accept="image/jpeg,image/png,image/webp,image/tiff,application/pdf" disabled>
+          Fotoğraf çek / dosya seç
+        </label>
+        <div id="upload-status" class="upload-status" aria-live="polite"></div>
+      </section>
+
       <fieldset>
         <legend>Belgenin başlığında ne yazıyor?</legend>
         <div class="choices">
@@ -67,6 +80,7 @@
           <label class="choice"><input type="radio" name="document_type" value="OUT_OF_SCOPE"> Başka bir belge</label>
           <label class="choice"><input type="radio" name="document_type" value="UNKNOWN"> Emin değilim</label>
         </div>
+        <p class="from-doc" id="src_document_type" hidden></p>
       </fieldset>
 
       <fieldset>
@@ -77,6 +91,7 @@
           <label class="choice"><input type="radio" name="notification_method" value="DOOR_AFFIX"><span>Kapıya ihbarname yapıştırıldı <small>Belge muhtara bırakıldı</small></span></label>
           <label class="choice"><input type="radio" name="notification_method" value="UNKNOWN"> Emin değilim</label>
         </div>
+        <p class="from-doc" id="src_notification_method" hidden></p>
       </fieldset>
 
       <fieldset>
@@ -84,6 +99,7 @@
         <p class="hint" id="event_hint">Önce belgenin nasıl ulaştığını seçin.</p>
         <input type="date" id="event_date" aria-labelledby="event_label">
         <p class="date-echo" id="event_date_echo" aria-live="polite"></p>
+        <p class="from-doc" id="src_event_date" hidden></p>
         <label class="check"><input type="checkbox" id="no_event"> Bu tarihi bilmiyorum</label>
       </fieldset>
 
@@ -94,11 +110,13 @@
           <p class="hint">Belgenin yazıldığı gün. Süreyi başlatmaz; karışmasın diye ayrı soruyoruz.</p>
           <input type="date" id="issue_date">
           <p class="date-echo" id="issue_date_echo" aria-live="polite"></p>
+          <p class="from-doc" id="src_issue_date" hidden></p>
           <div id="read_wrap" hidden style="margin-top:14px">
             <label class="field" for="read_date">e-Tebligatı açtığınız gün</label>
             <p class="hint">Hesabı değiştirmez.</p>
             <input type="date" id="read_date">
             <p class="date-echo" id="read_date_echo" aria-live="polite"></p>
+            <p class="from-doc" id="src_read_date" hidden></p>
           </div>
           <label class="check" style="margin-top:16px"><input type="checkbox" id="irregular"> Tebligatın usulüne uygun yapılmadığından şüpheleniyorum</label>
           <label class="check"><input type="checkbox" id="strategy"> Ne yapmam gerektiğine dair tavsiye istiyorum</label>

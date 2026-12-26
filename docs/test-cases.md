@@ -158,8 +158,39 @@ only in the Figma prototype. Those requirements are checked in the acceptance te
 | FOG-11 Access limited | T-66, T-68 | Integration |
 | FOG-12 Purpose, retention, deletion | `purge_expired_sessions` (PostgreSQL design); Figma screen 1 | Design |
 
+## Document upload / OCR (`tests/test_ocr.py`, `tests/test_web.py`)
+
+All documents are fictional. T-92 and T-96 run only when Tesseract with Turkish is installed (in GitHub Actions after switching to `tests.yml.proposed`).
+
+| ID | Requirement | Check |
+|---|---|---|
+| T-80 | FG-05 | Dates in `07.12.2026`, `7/12/2026` and `7 Aralık 2026` form are found; invalid dates and file numbers are ignored |
+| T-81 | FG-04, FG-05, SG-UYR-02 | Payment order delivered in person: type, method, service date 07.12.2026, issue date 02.12.2026 kept separate; the objection period "7 gün" is chosen over the 10-day payment period |
+| T-82 | SG-SÜR-08, SG-SÜR-09 | Kambiyo order served by door affixing: event = affixing date 27.12.2026; period "5 gün" |
+| T-83 | SG-SÜR-07 | e-Tebligat: event = arrival 01.12.2026; read date 03.12.2026 kept separate |
+| T-84 | FG-16 | Civil judgment: decision date is not the service date; a date without a label is listed, not assigned |
+| T-85 | SG-UYR-01 | No labelled service date → event date stays empty (never guessed) |
+| T-86 | SG-UYR-06 | Criminal court document → out of scope |
+| T-87 | FG-16 | Unrelated text → UNKNOWN, no method, no date |
+| T-88 | FG-03 | Low OCR confidence and missing fields → fields marked unreadable (new photo) |
+| T-89 | FOG-07 | The response contains field suggestions only, not the document text |
+| T-90 | – | File type decided by its signature (PDF, JPEG, PNG) |
+| T-91 | – | Other file types and files over 10 MB are refused |
+| T-92 | FG-01, FG-02 | A rendered image of a fictional payment order is read end to end with Tesseract |
+| T-93 | FG-01 | A PDF with a text layer is read without OCR |
+| T-94 | FG-14 | Upload without the consent flag → 400 |
+| T-95 | – | Wrong type → 415; over 10 MB → 413 (browser gets the message, not a reset) |
+| T-96 | FOG-07 | Upload of a fictional photo returns suggestions, not the text |
+| T-97 | – | Without OCR → 501; the page hides the upload box and manual entry still works |
+| T-98 | FOG-10 | Rate limiter: more than the allowed uploads per window are refused, then allowed again |
+| T-99 | FOG-11 | Security headers (CSP, no framing, no referrer); `/api/ocr-status` returns a boolean |
+| T-100 | FG-02 | Tilted (±8°), upside-down and sideways photos are straightened and read (needs Tesseract) |
+| T-101 | FG-07 | In a weaker reading, a date is certain only if two readings agree; otherwise the user is asked to check it |
+
+Manual browser check with `docs/ornek-belgeler/` (today = 08.12.2026): the phone photo of sample 1 pre-fills Ödeme emri / Elden teslim / 07.12.2026 / issue 02.12.2026 with source lines and leaves the confirmation unticked; after confirming, the result is 14.12.2026. The PDF (sample 3) is read from its text layer: e-Tebligat, arrival 01.12.2026, read 03.12.2026. Sample 5 leaves the date empty and says the service date was not found.
+
 ## Not covered by automated tests
 
-- OCR and language-model extraction (FG-01..FG-05): measured separately in the analysis trial.
+- OCR on real documents (FG-01..FG-05): only fictional and simulated photos are tested automatically; real documents are for the usability test. Language-model extraction is not implemented.
 - Usability (acceptance test): 5 volunteers with the Figma prototype; at least 4 must find the last day and notice the missing-date warning without help.
 - Performance (FOG-03) and security (FOG-10..FOG-12): design targets only in this prototype.

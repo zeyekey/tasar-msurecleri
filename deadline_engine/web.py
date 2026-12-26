@@ -1,7 +1,8 @@
-"""Local web interface for the rule engine (demo only).
+"""Web interface for the rule engine.
 
-Uses only the standard library. The server listens on 127.0.0.1, so it is reachable
-from the same computer only. Nothing the user enters is stored: requests only read
+Uses only the standard library (OCR is optional, see :mod:`deadline_engine.ocr`). By
+default the server listens on 127.0.0.1, so it is reachable from the same computer
+only; ``--host 0.0.0.0`` is used when it is deployed online (see README, "Online"). Nothing the user enters is stored: requests only read
 rules from the database, compute, and forget the input (FOG-07). By default the
 database lives in memory, so no file needs to be written.
 
@@ -12,6 +13,10 @@ Endpoints:
     GET  /api/legal-aid    legal aid office contact details as JSON
     POST /api/calculate    JSON in, JSON result out
     POST /api/ics          JSON in, .ics file out (only for a confirmed last day)
+    GET  /api/ocr-status   whether uploads can be read on this server
+    POST /api/extract?consent=1
+                           raw PDF/image body in, field suggestions out (held in memory,
+                           never stored; the full text is not returned)
 """
 
 from __future__ import annotations
@@ -20,6 +25,8 @@ import json
 import sqlite3
 import sys
 import threading
+import time
+from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -28,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from . import ocr
 from .engine import DeadlineEngine
 from .ics import build_ics
 from .models import CaseInput, DeadlineResult, DocumentType, NotificationMethod, Status
@@ -35,6 +43,20 @@ from .repository import Repository, init_db
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_BODY_BYTES = 10_000
+EXTRACT_LIMIT = 20             # uploads per client ...
+EXTRACT_WINDOW_SECONDS = 600   # ... per 10 minutes
+OCR_PARALLEL = 2               # OCR jobs at the same time (protects a small server)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; "
+        "base-uri 'none'; form-action 'self'"
+    ),
+}
 
 # Only these files are served; no path from the request reaches the file system.
 PAGES: dict[str, tuple[str, str]] = {
@@ -179,8 +201,47 @@ class Database:
             self._shared = None
 
 
-def make_handler(db: Database) -> type[BaseHTTPRequestHandler]:
-    """Build a request handler class bound to ``db``."""
+class RateLimiter:
+    """Sliding-window limit per client address (in memory, nothing persisted)."""
+
+    def __init__(self, limit: int, window_seconds: float) -> None:
+        """Allow ``limit`` events per ``window_seconds`` for each key."""
+        self.limit = limit
+        self.window = window_seconds
+        self._events: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        """Record an event for ``key`` and return False if it is over the limit."""
+        now = time.monotonic() if now is None else now
+        with self._lock:
+            events = self._events.setdefault(key, deque())
+            while events and now - events[0] > self.window:
+                events.popleft()
+            if len(events) >= self.limit:
+                return False
+            events.append(now)
+            if len(self._events) > 10_000:  # keep memory bounded
+                self._events = {k: v for k, v in self._events.items() if v}
+            return True
+
+
+def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPRequestHandler]:
+    """Build a request handler class bound to ``db``.
+
+    Args:
+        db: Database access.
+        trust_proxy: Use ``X-Forwarded-For`` as the client address (only behind the
+            hosting provider's proxy, never when serving locally).
+    """
+    limiter = RateLimiter(EXTRACT_LIMIT, EXTRACT_WINDOW_SECONDS)
+    ocr_slots = threading.BoundedSemaphore(OCR_PARALLEL)
+    status_cache: dict[str, Any] = {}
+
+    def ocr_status() -> dict[str, Any]:
+        if not status_cache:
+            status_cache.update(ocr.ocr_status())
+        return status_cache
 
     class Handler(BaseHTTPRequestHandler):
         """Serves the page and the two JSON endpoints."""
@@ -198,7 +259,8 @@ def make_handler(db: Database) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
+            for key, value in SECURITY_HEADERS.items():
+                self.send_header(key, value)
             for key, value in (extra or {}).items():
                 self.send_header(key, value)
             self.end_headers()
@@ -220,6 +282,54 @@ def make_handler(db: Database) -> type[BaseHTTPRequestHandler]:
                 raise BadRequest("body must be a JSON object")
             return payload
 
+        def _client(self) -> str:
+            if trust_proxy:
+                forwarded = self.headers.get("X-Forwarded-For", "")
+                if forwarded:
+                    return forwarded.split(",")[0].strip()
+            return self.client_address[0]
+
+        def _extract(self) -> None:
+            """Read an uploaded document in memory and return field suggestions."""
+            query = self.path.partition("?")[2]
+            if "consent=1" not in query.split("&"):
+                self._json(HTTPStatus.BAD_REQUEST, {"error": "consent required"})
+                return
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0:
+                self._json(HTTPStatus.BAD_REQUEST, {"error": "empty upload"})
+                return
+            if length > ocr.MAX_UPLOAD_BYTES:
+                # Read and discard a moderately oversized body so the browser receives the
+                # 413 message instead of a reset connection; drop anything larger outright.
+                if length <= 2 * ocr.MAX_UPLOAD_BYTES:
+                    remaining = length
+                    while remaining > 0:
+                        chunk = self.rfile.read(min(65536, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                self.close_connection = True
+                self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "file is larger than 10 MB"})
+                return
+            if not limiter.allow(self._client()):
+                self._json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "too many uploads, try again later"})
+                return
+            data = self.rfile.read(length)
+            try:
+                with ocr_slots:
+                    extraction = ocr.read_document(data)
+            except ocr.UnsupportedDocument as exc:
+                self._json(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": str(exc)})
+            except ocr.OcrUnavailable as exc:
+                self._json(HTTPStatus.NOT_IMPLEMENTED, {"error": str(exc)})
+            except Exception:  # noqa: BLE001 - a broken file must not crash the server
+                self._json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": "the file could not be read"})
+            else:
+                self._json(HTTPStatus.OK, extraction.to_json())
+            finally:
+                del data  # the upload is not kept
+
         def _calculate(self, payload: dict[str, Any]) -> DeadlineResult:
             case, today = parse_case(payload)
             with db.connect() as conn:
@@ -232,6 +342,8 @@ def make_handler(db: Database) -> type[BaseHTTPRequestHandler]:
             if path in PAGES:
                 filename, content_type = PAGES[path]
                 self._send(HTTPStatus.OK, (STATIC_DIR / filename).read_bytes(), content_type)
+            elif path == "/api/ocr-status":
+                self._json(HTTPStatus.OK, {"available": bool(ocr_status().get("available"))})
             elif path == "/api/legal-aid":
                 with db.connect() as conn:
                     aid = Repository(conn).legal_aid_office()
@@ -243,7 +355,10 @@ def make_handler(db: Database) -> type[BaseHTTPRequestHandler]:
                 self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
-            """Handle /api/calculate and /api/ics."""
+            """Handle /api/calculate, /api/ics and /api/extract."""
+            if self.path.split("?")[0] == "/api/extract":
+                self._extract()
+                return
             try:
                 payload = self._read_payload()
                 if self.path == "/api/calculate":
@@ -270,10 +385,10 @@ class DemoServer(ThreadingHTTPServer):
 
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], db: Database) -> None:
+    def __init__(self, address: tuple[str, int], db: Database, trust_proxy: bool = False) -> None:
         """Bind to ``address`` and serve requests from ``db``."""
         self.db = db
-        super().__init__(address, make_handler(db))
+        super().__init__(address, make_handler(db, trust_proxy))
 
     def server_close(self) -> None:
         """Close the socket and the database."""
@@ -288,29 +403,32 @@ class DemoServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
-def create_server(db_path: Path | None = None, port: int = 8000) -> ThreadingHTTPServer:
-    """Create (but do not start) the demo server on 127.0.0.1.
+def create_server(db_path: Path | None = None, port: int = 8000,
+                  host: str = "127.0.0.1") -> ThreadingHTTPServer:
+    """Create (but do not start) the server.
 
     Args:
         db_path: Optional SQLite file (created if missing). ``None`` keeps the
             database in memory, loaded from ``db/schema_sqlite.sql`` and ``db/seed.sql``.
         port: TCP port; ``0`` picks a free port (used by tests).
+        host: ``127.0.0.1`` (default, this computer only) or ``0.0.0.0`` when deployed
+            behind a hosting provider; then ``X-Forwarded-For`` is trusted for rate limits.
 
     Raises:
         DatabaseUnavailable: If ``db_path`` cannot be opened or created.
     """
     db = Database(db_path)
     try:
-        return DemoServer(("127.0.0.1", port), db)
+        return DemoServer((host, port), db, trust_proxy=host != "127.0.0.1")
     except BaseException:
         db.close()
         raise
 
 
-def serve(db_path: Path | None = None, port: int = 8000) -> None:
-    """Run the demo server until Ctrl+C."""
+def serve(db_path: Path | None = None, port: int = 8000, host: str = "127.0.0.1") -> None:
+    """Run the server until Ctrl+C."""
     try:
-        server = create_server(db_path, port)
+        server = create_server(db_path, port, host)
     except DatabaseUnavailable as exc:
         raise SystemExit(str(exc)) from exc
     except OSError as exc:
@@ -319,7 +437,10 @@ def serve(db_path: Path | None = None, port: int = 8000) -> None:
         ) from exc
     where = "bellekte" if db_path is None else str(db_path)
     print(f"Veri tabanı: {where}")
-    print(f"Demo hazır: http://127.0.0.1:{server.server_address[1]}  (durdurmak için Ctrl+C)")
+    status = ocr.ocr_status()
+    print("Belge okuma (OCR): " + ("açık" if status["available"] else f"kapalı ({status['reason']})"))
+    shown = "127.0.0.1" if host in ("127.0.0.1", "0.0.0.0") else host
+    print(f"Demo hazır: http://{shown}:{server.server_address[1]}  (durdurmak için Ctrl+C)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

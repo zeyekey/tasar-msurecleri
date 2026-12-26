@@ -212,3 +212,20 @@ body.contrast .btn.green { color: #000; }
 body.contrast .st-OK .status-head { background: #000; }
 #step1 details.more { margin-top: 4px; }
 .site-header .inner { max-width: 900px; }
+
+/* ================= document upload (OCR) */
+.upload { border: 2px dashed var(--brand); border-radius: 10px; padding: 16px 18px; margin: 0 0 24px; background: var(--soft); }
+.upload h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.upload-btn { position: relative; display: inline-block; margin-top: 4px; }
+.upload-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.upload-btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.upload-btn[aria-disabled="true"] input { cursor: not-allowed; }
+.upload-btn:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.upload-status { margin-top: 10px; font-size: .92rem; }
+.upload-status p { margin: 4px 0; }
+.upload-status.ok { border-left: 4px solid var(--ok); padding-left: 10px; }
+.upload-status.warn { border-left: 4px solid var(--warn); padding-left: 10px; }
+.upload-status.busy { color: var(--muted); }
+.upload-status q, .from-doc q { font-style: italic; }
+.from-doc { font-size: .84rem; color: var(--ok); margin: 6px 0 0; }
+.from-doc.uncertain { color: var(--warn); }
