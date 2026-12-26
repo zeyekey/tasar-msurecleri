@@ -257,10 +257,19 @@ def _tilted_photo(angle: float, turn: int = 0) -> bytes:
 
 @needs_ocr
 @pytest.mark.parametrize(("angle", "turn"), [(8, 0), (-8, 0), (0, 180), (0, 90)])
-def test_t100_tilted_or_turned_photo(angle: float, turn: int) -> None:
+def test_t100_tilted_or_turned_photo(monkeypatch: pytest.MonkeyPatch, angle: float,
+                                     turn: int) -> None:
     """T-100: tilted, upside-down and sideways photos are straightened and read (FG-02)."""
+    original = ocr._ocr_image
+
+    def logged(image: object) -> tuple[str, float]:
+        text, mean = original(image)
+        print(f"[{mean:.1f}] {text[:200]!r}")  # pytest shows this only when the test fails
+        return text, mean
+
+    monkeypatch.setattr(ocr, "_ocr_image", logged)
     r = read_document(_tilted_photo(angle, turn))
-    assert r.document_type.value == "GENERAL_PAYMENT_ORDER"
+    assert r.document_type.value == "GENERAL_PAYMENT_ORDER", r.to_json()
     assert r.event_date is not None and r.event_date.value == "2026-12-07"
 
 
@@ -283,3 +292,27 @@ def test_t101_dates_are_read_twice(monkeypatch: pytest.MonkeyPatch, first: str,
                    (GENERAL_STANDARD.replace("07.12.2026", second), 80.0))
     r = ocr._read_images([image_module.new("RGB", (400, 600), "white")])
     assert r.event_date is not None and r.event_date.certain is certain
+
+
+@pytest.mark.parametrize(("text", "kind", "certain"), [
+    ("ODEME EMRI", "GENERAL_PAYMENT_ORDER", True),        # accents lost
+    ("ÖDENE EMRİ", "GENERAL_PAYMENT_ORDER", False),       # one letter misread
+    ("ÖDEME EMRİ\nKAMBİYQ SENETLERİ", "BILL_PAYMENT_ORDER", False),
+    ("ÖDXNE EMRİ", "UNKNOWN", False),                     # two letters: not guessed
+])
+def test_t102_misread_title(text: str, kind: str, certain: bool) -> None:
+    """T-102: one misread title letter is tolerated but flagged; two are not (FG-16)."""
+    found = ocr.detect_document_type(text.splitlines())
+    assert (found.value, found.certain) == (kind, certain)
+
+
+def test_t103_turned_photo_with_misread_title(monkeypatch: pytest.MonkeyPatch) -> None:
+    """T-103: a clear reading of a turned photo with a broken title is tried again (FG-02)."""
+    image_module = pytest.importorskip("PIL.Image")
+    pytest.importorskip("cv2")
+    broken = GENERAL_STANDARD.replace("ÖDEME EMRİ", "OBEWE FMR")
+    _fake_readings(monkeypatch, ("xx", 25.0), ("xx", 25.0), ("xx", 25.0),
+                   (broken, 94.0), (GENERAL_STANDARD, 94.0))
+    r = ocr._read_images([image_module.new("RGB", (400, 600), "white")])
+    assert r.document_type is not None and r.document_type.value == "GENERAL_PAYMENT_ORDER"
+    assert r.event_date is not None and r.event_date.certain

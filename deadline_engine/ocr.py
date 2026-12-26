@@ -142,22 +142,59 @@ OUT_OF_SCOPE_MARKERS = (
 )
 
 
+_FOLD = str.maketrans("ıöüçşğâîû", "ioucsgaiu")
+
+
+def _fold(text: str) -> str:
+    """Lower-case and drop Turkish accents, which OCR often loses (``EMRI`` = ``EMRİ``)."""
+    return tr_lower(text).translate(_FOLD)
+
+
+def _find_title(lines: list[str], *phrases: str) -> tuple[str, bool] | None:
+    """Find a title phrase, tolerating one misread letter.
+
+    Returns the line and whether the match was exact (ignoring accents). Exact matches
+    on any line win over near matches.
+    """
+    folded = [_fold(ln) for ln in lines]
+    wanted = [_fold(p) for p in phrases]
+    for line, low in zip(lines, folded):
+        if any(p in low for p in wanted):
+            return line, True
+    for line, low in zip(lines, folded):
+        for p in wanted:
+            for i in range(len(low) - len(p) + 1):
+                if sum(x != y for x, y in zip(p, low[i:i + len(p)])) == 1:
+                    return line, False
+    return None
+
+
 def detect_document_type(lines: list[str]) -> Candidate:
-    """Detect the document type from its title and form (FG-16)."""
-    text = tr_lower("\n".join(lines))
-    marker = next((m for m in OUT_OF_SCOPE_MARKERS if m in text), None)
-    if marker and "ödeme emri" not in text:
-        return Candidate(DocumentType.OUT_OF_SCOPE.value, _first_line(lines, marker) or "")
-    if "ödeme emri" in text:
-        if "kambiyo" in text:
-            line = _first_line(lines, "kambiyo") or ""
-            return Candidate(DocumentType.BILL_PAYMENT_ORDER.value, line)
-        line = _first_line(lines, "ödeme emri") or ""
-        return Candidate(DocumentType.GENERAL_PAYMENT_ORDER.value, line)
-    is_judgment = "gerekçeli karar" in text or ("karar" in text and "mahkemesi" in text)
-    if is_judgment and ("hukuk mahkemesi" in text or "istinaf" in text):
-        line = _first_line(lines, "hukuk mahkemesi", "gerekçeli karar", "istinaf") or ""
-        return Candidate(DocumentType.CIVIL_JUDGMENT.value, line)
+    """Detect the document type from its title and form (FG-16).
+
+    A title with one misread letter is still recognised, but marked uncertain. This
+    matters most for "kambiyo": missing it would suggest 7 days instead of 5.
+    """
+    def found(kind: DocumentType, *hits: tuple[str, bool]) -> Candidate:
+        return Candidate(kind.value, hits[0][0], certain=all(exact for _, exact in hits))
+
+    order = _find_title(lines, "ödeme emri")
+    if order:
+        bill = _find_title(lines, "kambiyo")
+        if bill:
+            return found(DocumentType.BILL_PAYMENT_ORDER, bill, order)
+        return found(DocumentType.GENERAL_PAYMENT_ORDER, order)
+    out_of_scope = _find_title(lines, *OUT_OF_SCOPE_MARKERS)
+    if out_of_scope:
+        return found(DocumentType.OUT_OF_SCOPE, out_of_scope)
+    court = _find_title(lines, "hukuk mahkemesi")
+    judgment = _find_title(lines, "gerekçeli karar")
+    appeal = _find_title(lines, "istinaf")
+    text = _fold("\n".join(lines))
+    if judgment and (court or appeal):
+        return found(DocumentType.CIVIL_JUDGMENT, court or judgment, judgment)
+    if "karar" in text and "mahkemesi" in text and (court or appeal):
+        return found(DocumentType.CIVIL_JUDGMENT, court or appeal)  # type: ignore[arg-type]
     return Candidate(DocumentType.UNKNOWN.value, "", certain=False)
 
 
@@ -422,6 +459,11 @@ def _smooth(image: Any) -> Any:
     return Image.fromarray(cv2.divide(gray, np.maximum(background, 1), scale=255))
 
 
+def _shrink(image: Any, factor: float = 0.7) -> Any:
+    """Scale down; Tesseract sometimes misreads a line at one size but not another."""
+    return image.resize((int(image.width * factor), int(image.height * factor)))
+
+
 def _is_complete(extraction: Extraction) -> bool:
     """True if a reading is very clear and holds the type, method and event date."""
     return ((extraction.mean_confidence or 0.0) >= SURE_CONFIDENCE and extraction.event_date is not None
@@ -466,11 +508,20 @@ def _read_images(images: list[Any]) -> Extraction:
             return
         if attempt([_preprocess(p) for p in pages], "ocr_preprocessed"):
             return
-        if max(_field_score(r)[0] for r in readings) >= 3:
-            return  # text was readable, so the picture is the right way up
+        if any(r.document_type is not None
+               and r.document_type.value != DocumentType.UNKNOWN.value for r in readings):
+            return  # the title was readable, so the picture is the right way up
         for turn in (Image.Transpose.ROTATE_180, Image.Transpose.ROTATE_90,
                      Image.Transpose.ROTATE_270):
-            if attempt([_smooth(p.transpose(turn)) for p in pages], "ocr_preprocessed"):
+            turned = [p.transpose(turn) for p in pages]
+            if attempt([_smooth(p) for p in turned], "ocr_preprocessed"):
+                return
+            if readings[-1].quality == "good":
+                # Right way up, but a field (often the title line) was misread: give this
+                # direction the same further attempts as an upright photo.
+                for clean in (lambda p: p, _preprocess, lambda p: _smooth(_shrink(p))):
+                    if attempt([clean(p) for p in turned], "ocr_preprocessed"):
+                        return
                 return
 
     search()

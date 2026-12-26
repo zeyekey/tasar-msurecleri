@@ -186,6 +186,8 @@ All documents are fictional. T-92 and T-96 run only when Tesseract with Turkish 
 | T-99 | FOG-11 | Security headers (CSP, no framing, no referrer); `/api/ocr-status` returns a boolean |
 | T-100 | FG-02 | Tilted (±8°), upside-down and sideways photos are straightened and read (needs Tesseract) |
 | T-101 | FG-07 | In a weaker reading, a date is certain only if two readings agree; otherwise the user is asked to check it |
+| T-102 | FG-16 | A title with one misread letter is recognised but marked uncertain; with two it stays UNKNOWN |
+| T-103 | FG-02 | A turned photo that is read clearly but with a broken title is read again in other ways |
 
 Manual browser check with `docs/ornek-belgeler/` (today = 08.12.2026): the phone photo of sample 1 pre-fills Ödeme emri / Elden teslim / 07.12.2026 / issue 02.12.2026 with source lines and leaves the confirmation unticked; after confirming, the result is 14.12.2026. The PDF (sample 3) is read from its text layer: e-Tebligat, arrival 01.12.2026, read 03.12.2026. Sample 5 leaves the date empty and says the service date was not found.
 

@@ -22,7 +22,7 @@ GitHub Actions runs the tests on Python 3.11, 3.12 and 3.13 for every push (`.gi
 ```bash
 cd tasar-msurecleri
 python -m pip install -r requirements.txt
-python -m pytest -v                               # 105 tests (OCR tests are skipped without Tesseract)
+python -m pytest -v                               # 110 tests (OCR tests are skipped without Tesseract)
 
 # Web interface (recommended for the demo)
 python -m deadline_engine serve                   # then open http://127.0.0.1:8000 (add ?demo for presenter tools)
@@ -153,7 +153,7 @@ tasar-msurecleri/
 │   ├── schema_sqlite.sql    # runnable schema, triggers and constraints
 │   ├── seed.sql             # rules, 2026–2027 holidays, warning text
 │   └── schema_postgres.sql  # design of the real system (report 4.2)
-├── tests/                   # 105 unit, database, web and OCR tests
+├── tests/                   # 110 unit, database, web and OCR tests
 ├── docs/
 │   ├── test-cases.md            # test tables for report 4.5 and 5.3
 │   ├── test-run.txt             # last pytest run with coverage
