@@ -6,6 +6,16 @@ Part of the ESOGÜ Tasarım Süreçleri project *"Yapay Zekâ Destekli Hukuk ve 
 
 This module turns fields that were read from a legal document and **confirmed by the user** into a last day, or explains why it will not give one. It implements the rules from the analysis report (SG-SÜR-01..09, SG-UYR-01..07). It does not do OCR or language-model work; those stay in the Figma prototype and the analysis trial.
 
+## Figma prototype
+
+The interface design is a clickable Figma prototype: 6 screens, plus the "date missing" state of screen 5 and the reading-settings screen. Screens 4–6 are the mobile version of the working site.
+
+- **Prototype (clickable):** [open in Figma](https://www.figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip?node-id=1-844&p=f&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=1%3A844)
+- **Design file:** [open in Figma](https://www.figma.com/design/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip?node-id=0-1)
+- Screen images and their HTML source: [`docs/figma/`](docs/figma/)
+
+![Figma screens](docs/figma/png/figma_ekranlar_serit.png)
+
 > All examples and test data are fictional. The output is informational and is not legal advice.
 
 ## Requirements

@@ -234,7 +234,7 @@ footnote(s, "Kapsam: kullanıcının onayladığı alanlardan son güne kadar. D
 
 # 4 figma
 FIGMA_PROTO = ("https://www.figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip"
-               "?node-id=1-844&scaling=scale-down&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=1%3A844")
+               "?node-id=1-844&p=f&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=1%3A844")
 s = new_slide(notes="Figma akışı. Ana yol bir'den altıya: bilgilendirme, yükleme, açıklama, doğrulama, son gün ve adli "
                     "yardım. Üçüncü ekrandaki tebliğ tarihi kutusu tarih eksik ekranını açar; sistem tarih vermez. "
                     "Okuma ayarı her ekrandan açılıyor. Dört, beş ve altıncı ekranlar çalışan sitenin mobil hâli.")
