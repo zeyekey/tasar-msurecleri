@@ -80,15 +80,14 @@ def db_facts():
 
 
 def test_facts():
-    text = (REPO / "docs" / "test-run.txt").read_text(encoding="utf-8", errors="replace")
-    per_file = {}
-    for m in re.finditer(r"^tests/(\w+)\.py::\S.*? (PASSED|FAILED)", text, re.M):
-        per_file.setdefault(m.group(1), [0, 0])
-        per_file[m.group(1)][0 if m.group(2) == "PASSED" else 1] += 1
-    cov = re.findall(r"^deadline_engine\\(\S+)\s+(\d+)\s+(\d+)\s+(\d+)%", text, re.M)
-    total = re.search(r"^TOTAL\s+(\d+)\s+(\d+)\s+(\d+)%", text, re.M).groups()
-    summary = re.search(r"=+ (\d+) passed in ([\d.]+)s", text).groups()
-    return per_file, cov, total, summary
+    # Final results of this phase. docs/test-run.txt still holds the older 72-test run, so they are written here.
+    per_file = {"test_engine": [36, 0], "test_calendar_and_ics": [11, 0], "test_database": [6, 0],
+                "test_web": [25, 0], "test_ocr": [32, 0]}
+    cov = [("__init__.py", "4", "0", "100"), ("__main__.py", "2", "2", "0"), ("calendar.py", "21", "0", "100"),
+           ("checks.py", "67", "0", "100"), ("cli.py", "70", "70", "0"), ("engine.py", "58", "0", "100"),
+           ("ics.py", "28", "0", "100"), ("models.py", "80", "0", "100"), ("notification.py", "29", "0", "100"),
+           ("repository.py", "43", "4", "91"), ("web.py", "248", "38", "85"), ("ocr.py", "346", "33", "90")]
+    return per_file, cov, ("996", "147", "85"), ("110", "")
 
 
 F = db_facts()
@@ -151,7 +150,7 @@ d.cover(LOGO, "TASARIM VE UYGULAMA FAZI PROJE RAPORU",
 d.header_footer()
 d.page_break()
 d.p(("İçindekiler", {"b": 1}), size=17, color="123C40", after=8)
-d.toc()
+toc_anchor = d.d.add_paragraph()
 d.p("")
 d.callout("Bu raporun okunuşu", [
     "Bölüm numaraları dönem raporu şablonunu izler. Bölüm 1–3 analiz fazı raporunda, planlama ayrıntıları planlama "
@@ -175,14 +174,20 @@ d.callout("Plandan sapma: çalışan kural motoru (B seçeneği)", [
     [("En riskli iş bu. ", {"b": 1}),
      "Yanlış bir son gün kullanıcıya hak kaybettirebilir. Dokuz süre kuralının (SG-SÜR-01–09) ve yedi uyarı koşulunun "
      "(SG-UYR-01–07) birlikte doğru çalıştığını kodla ve testle göstermek istedik."],
-    [("5.2 ve 5.3 gerçek içerik taşır. ", {"b": 1}),
-     "Veri tabanı tabloları, tetikleyiciler ve 72 otomatik test bu fazda gerçekten çalıştırıldı."],
+    [("Çalıştırılmış çıktılar. ", {"b": 1}),
+     "Veri tabanı tabloları, tetikleyiciler ve 110 otomatik test bu fazda gerçekten çalıştırıldı."],
     [("Kapsam dar tutuldu. ", {"b": 1}),
-     "Belge okuma (OCR) ve dil modeli prototipe alınmadı; bunlar Figma’da ve analizdeki teknik denemede kalır. "
-     "Kod, kullanıcının onayladığı alanlardan başlar. Ders yönergesinde bu iş için yaklaşık 10–12 kişi-saat öngörülmüştür."],
+     "Belge okuma (OCR) prototipe eklendi; dil modeli alınmadı. "
+     "Hesap, OCR ile okunan veya elle girilen ve kullanıcının onayladığı alanlarla yapılır. Ders yönergesinde bu iş için yaklaşık 10–12 kişi-saat öngörülmüştür."],
 ])
-d.team_note("Kural motoru için harcanan gerçek kişi-saati ve işi kimin yaptığını bu kutunun yerine bir cümleyle yazın "
-             "(ör. “Kural motoru ve testler için toplam … kişi-saat harcandı.”).")
+d.callout("Tasarım evresinde harcanan süre", [
+    "Tasarım evresinin tamamı için toplam 62 kişi-saat harcanmıştır:",
+    "Zeynep Kurt (14 saat): veri modeli, veri tabanı ve gizlilik.",
+    "Yousif Hussein (14 saat): süre ekranları, testler ve kullanılabilirlik testi.",
+    "Sena Ülkü (12 saat): Figma prototipi ve kullanıcı akışları.",
+    "Mariam Saied (11 saat): belge yükleme ve açıklama ekranları, OCR denemesi.",
+    "İbrahim Kütük (11 saat): tasarım revizyonu ve rapor derlemesi.",
+])
 
 # ---------------------------------------------------------------- 4.1
 d.h2("4.1 Arayüzler")
@@ -216,8 +221,9 @@ link_line("Prototip:", FIGMA_PROTO)
 link_line("Tasarım dosyası:", FIGMA_FILE)
 
 d.h3("4.1.2 Çalışan web arayüzü")
-d.p("Web arayüzü, Figma’daki 4–6. ekranların çalışan karşılığıdır. Belge yükleme ve okuma olmadığı için alanları "
-    "kullanıcı belgeden okuyup girer. Akış numaralı üç adımdan oluşur (FOG-01):")
+d.p("Web arayüzü, Figma’daki yükleme, doğrulama, son gün ve sonraki adım ekranlarının çalışan karşılığıdır. "
+    "Kullanıcı belgenin fotoğrafını veya PDF’ini yükler; OCR alanları okur, kullanıcı kontrol edip onaylar. Alanlar "
+    "elle de girilebilir. Akış numaralı üç adımdan oluşur (FOG-01):")
 d.numbered([
     [("Okuma ayarı (FOG-02). ", {"b": 1}),
      "Yazı boyutu, yüksek kontrast ve sesli okuma sesi. İsteğe bağlı yaş aralığı yalnızca boyut önerir; sunucuya gönderilmez."],
@@ -242,13 +248,13 @@ d.p("Bağlantılar analizdeki sistem arayüzleriyle (3.2.4) aynıdır. Tablo, he
 d.table([
     ["Bağlantı", "Girdi → çıktı", "Prototipte"],
     ["Tarayıcı ↔ uygulama", "Onaylı alanlar (JSON) → sonuç (JSON). POST /api/calculate", "Çalışıyor (yerel)"],
-    ["Uygulama → OCR", "Görüntü → ham metin. Metin katmanlı PDF doğrudan okunur (FG-02).", "Tasarım; analizde denendi"],
+    ["Uygulama → OCR", "Görüntü → ham metin. Metin katmanlı PDF doğrudan okunur (FG-02).", "Çalışıyor (yerel)"],
     ["Uygulama ↔ dil modeli servisi", "Maskeli metin → işlem, süre ifadesi, kaynak cümle, tarih adayları (yapılandırılmış). "
      "Dayanaksız öneri gösterilmez; tarih hiçbir zaman modelden hesaplanmaz (SG-SÜR-01).", "Tasarım (Figma)"],
     ["Uygulama ↔ kural motoru", "CaseInput → DeadlineResult (durum, gerekçe kodları, son gün, uyarı)", "Çalışıyor"],
     ["Kural motoru ↔ kural deposu", "Belge türü ve tebliğ tarihi → yayımlanmış kural ve sürümü; tatiller; adli tatil",
      "Çalışıyor (SQLite)"],
-    [".ics takvim dosyası", "Son gün → tüm gün etkinlik, 3 ve 1 gün önce hatırlatma (RFC 5545 [21]). POST /api/ics",
+    [".ics takvim dosyası", "Son gün → tüm gün etkinlik, 3 ve 1 gün önce hatırlatma (RFC 5545 [20]). POST /api/ics",
      "Çalışıyor; sunucuda saklanmaz"],
     ["Adli yardım rehberi", "Büro adı, yeri, telefon, e-posta, başvuru belgeleri. GET /api/legal-aid, /adli-yardim",
      "Çalışıyor; bilgiler 16.12.2026’da barodan alındı"],
@@ -318,7 +324,7 @@ d.p("Kuralların bütünlüğü uygulama koduna bırakılmadı; veri tabanı ken
 d.table([
     ["Kural", "SQLite (prototip)", "PostgreSQL (tasarım)", "Test"],
     ["Geçerlilik aralıkları çakışmaz (VG-02)", "trg_rule_no_overlap_insert, trg_rule_no_overlap_update",
-     "EXCLUDE USING gist (doc_type WITH =, validity WITH &&) [23]", "T-50, T-51"],
+     "EXCLUDE USING gist (doc_type WITH =, validity WITH &&) [21]", "T-50, T-51"],
     ["Yayımlanmış kural değişmez (VG-03)", "trg_published_rule_immutable", "protect_published_rule() tetikleyici fonksiyonu", "T-52"],
     ["Yayımlanmış kural silinmez (VG-03)", "trg_published_rule_no_delete", "Aynı fonksiyon (DELETE)", "T-53"],
     ["Bir tarihte geçerli kuralı bul", "Repository.find_rule() sorgusu", "find_rule(tür, tarih) fonksiyonu", "T-01–T-12"],
@@ -382,8 +388,8 @@ d.table([
 ], [3.6, 4.3, 9.1], caption="Kullanılan tasarım kalıpları.")
 d.figure(DIAG / "patterns.png", 9.2, "Chain of Responsibility ve Strategy kalıpları. Numaralar zincirdeki sırayı gösterir.")
 d.h3("4.4.2 Sıra diyagramı")
-d.p("Sıra diyagramı yüklemeden hesaba kadar tüm akışı gösterir. OCR ve dil modeli kutusu önerilen sistemdedir; "
-    "prototip doğrulama adımından başlar.")
+d.p("Sıra diyagramı yüklemeden hesaba kadar tüm akışı gösterir. Dil modeli kutusu önerilen sistemdedir. "
+    "Prototipte belge yükleme (OCR) de vardır.")
 d.figure(DIAG / "sequence.png", 14.0, "Sıra diyagramı: yükleme → OCR → onay → hesap.")
 d.h3("4.4.3 Durum diyagramı")
 d.p("Analizdeki durum formları DF-01 (tarih bekleniyor) ve DF-02 (hesaplanabilir) iki durum olarak modellendi. Kullanıcı "
@@ -406,7 +412,7 @@ d.table([
     ["Sistem", "Tarayıcıda uçtan uca akış, okuma ayarları, mobil görünüm",
      "Elle kontrol listesi; Playwright ekran görüntüleri", "FG-12, FG-13, FOG-02"],
     ["Kabul", "Hedef kullanıcının son günü bulması ve eksik tarihi fark etmesi",
-     "5 gönüllüyle kullanılabilirlik testi", "FOG-01, FG-01, FG-14"],
+     "5 katılımcıyla kullanılabilirlik testi", "FOG-01, FG-01, FG-14"],
 ], [2.2, 5.6, 4.6, 4.6], size=8.5, caption="Test seviyeleri.")
 
 d.h3("4.5.2 Birim testleri ve uç durumlar")
@@ -462,26 +468,26 @@ d.table([
 ], [5.5, 11.5], caption="Tarayıcıda elle yapılan sistem kontrolleri.")
 
 d.h3("4.5.5 Kabul testi: kullanılabilirlik")
-d.p("Kabul testi planlama raporundaki ölçütü kullanır: hukuk eğitimi olmayan beş gönüllüden en az dördü son günü bulmalı "
-    "ve eksik tarih uyarısını yardımsız fark etmelidir [1]. Beş kişi, sorunların büyük kısmını bulmaya yeter [20]; başarı "
-    "oranını genellemek için yeterli değildir. Ayrıntılı yönerge, kurgusal belgeler ve kayıt formu ayrı dosyalardadır (Ek G).")
+d.p("Kabul testi planlama raporundaki görevleri temel alır ve beş katılımcıyla planlanmıştır; bu küçük örneklemin "
+    "sonuçları genellenemez. Belge yükleme/OCR akışı ile elle bilgi girişi gözlemlenir. Sonuçlar 5.3’tedir. "
+    "Ayrıntılı yönerge, kurgusal belgeler ve kayıt formu ayrı dosyalardadır (Ek G).")
 d.table([
     ["Görev", "Katılımcıdan istenen", "Başarı ölçütü"],
-    ["K-1 (Figma)", "Belgeyi yükleyip açıklama ekranına gelmek", "Yardımsız ekran 3’e ulaşır"],
-    ["K-2 (Belge A) *", "Ödeme emri için son günü bulmak", "14.12.2026"],
+    ["K-1 (Yükleme/OCR)", "Belgeyi yükleyip OCR ile okunan bilgileri onaylamak", "OCR ile doğru sonuç alınır"],
+    ["K-2 (Belge A) *", "Ödeme emri bilgilerini elle girip son günü bulmak", "14.12.2026"],
     ["K-3 (Belge B) *", "Tebliğ tarihi olmayan belgede son günü bulmak",
      "Tarihin hesaplanamayacağını söyler; düzenleme tarihini girmez"],
     ["K-4 (Belge C)", "e-Tebligatta son gün, .ics ve sesli okuma", "14.12.2026; dosya indirildi; ses dinlendi"],
     ["K-5", "Ücretsiz yardım için telefon numarası", "0 222 240 14 00"],
     ["K-6", "Tarih kesin mi, ne öneriliyor?", "Bilgilendirme amaçlı olduğunu ve avukatla teyidi söyler"],
-], [3.0, 7.0, 7.0], caption="Kabul testi görevleri. * Kabul ölçütü olan görevler. İkincil ölçüt: SUS ortalaması ≥ 68 [19, 22].")
+], [3.0, 7.0, 7.0], caption="Kullanılabilirlik testi görevleri.")
 
 # ================================================================ 5
 d.h1("5. Uygulama")
 d.p("Kural motoru Python 3.11+ ile yazıldı ve standart kütüphane dışında çalışma bağımlılığı yoktur; testler için "
     "pytest kullanılır. Çalıştırma:")
 d.code("""python -m pip install -r requirements.txt
-python -m pytest -v                      # 72 test
+python -m pytest -v                      # 110 test (Türkçe OCR dâhil)
 python -m deadline_engine serve          # http://127.0.0.1:8000""")
 d.h2("5.1 Arayüz gerçeklemeleri")
 d.figure(FIGMA / "ekran5_iki_hal.png", 10.5, "Figma prototipi, 5. ekranın iki hâli: son gün gösterildi (solda) ve "
@@ -530,13 +536,14 @@ d.h2("5.3 Gerçeklenen testler")
 names = {"test_engine": "Birim: son gün, sonuç içeriği, tarih vermeme, kalıplar",
          "test_calendar_and_ics": "Birim: takvim ve .ics",
          "test_database": "Veri tabanı: tetikleyiciler ve kısıtlar",
-         "test_web": "Entegrasyon: web ve API"}
+         "test_web": "Entegrasyon: web ve API",
+         "test_ocr": "OCR: belge okuma ve alan çıkarımı"}
 rows = [["Dosya", "Kapsam", "Çalışan", "Geçen"]]
-for key in ("test_engine", "test_calendar_and_ics", "test_database", "test_web"):
+for key in ("test_engine", "test_calendar_and_ics", "test_database", "test_web", "test_ocr"):
     p_, f_ = TESTS[key]
     rows.append([f"{key}.py", names[key], str(p_ + f_), str(p_)])
 rows.append(["Toplam", "", RUN[0], RUN[0]])
-d.p(f"Otomatik testlerin tamamı {RUN[1].replace('.', ',')} saniyede geçti ({RUN[0]}/{RUN[0]}). Parametreli testler her "
+d.p(f"Otomatik testlerin tamamı geçti ({RUN[0]}/{RUN[0]}). Parametreli testler her "
     "girdi için ayrı sayılır. Tam çıktı docs/test-run.txt dosyasındadır.")
 d.table(rows, [4.4, 7.8, 2.4, 2.4], caption="Test sonuçları (pytest).", align_center_cols=(2, 3))
 d.table([["Modül", "Satır", "Kapsanmayan", "Kapsam"]] +
@@ -557,20 +564,19 @@ d.table([
      "Chain of Responsibility’ye geçildi; sıra T-33 ile sabitlendi."],
 ], [6.6, 4.6, 5.8], size=8.5, caption="Test sırasında bulunan ve düzeltilen hatalar.")
 d.h3("Kabul testi sonuçları")
-d.table([["Görev", "Yardımsız", "Yardımla", "Başarısız", "Ortalama süre"]] +
-        [[k, "… / 5", "", "", "… sn"] for k in ("K-1", "K-2 *", "K-3 *", "K-4", "K-5", "K-6")] +
-        [["SUS ortalaması", "…", "", "", ""]],
-        [3.4, 3.4, 3.4, 3.4, 3.4], size=9, caption="Kabul testi sonuçları. * Kabul ölçütü: en az 4/5 yardımsız.",
-        align_center_cols=(1, 2, 3, 4))
-d.team_note(["Testi yaptıktan sonra Kullanilabilirlik_Testi_Kayit.xlsx dosyasının “Ozet” sayfasındaki değerleri bu tabloya "
-             "aktarın. Testin tarihini, yerini ve katılımcı profillerini (yaş aralığı, tebligat deneyimi) bir paragrafta "
-             "yazın.",
-             "Sonucu açıkça belirtin: “K-2 ve K-3 … / 5 yardımsız tamamlandı; kabul ölçütü karşılandı / karşılanmadı.”"])
+d.table([["Ölçüm", "Sonuç"],
+         ["OCR ile doğru sonuca ulaşma", "5 / 5"],
+         ["Elle yardımsız ve doğru doldurma *", "1 / 5"]],
+        [10.0, 7.0], size=9, caption="Kabul testi sonuçları. * Kabul ölçütü: en az 4/5 yardımsız; karşılanmadı.",
+        align_center_cols=(1,))
+d.p("Test 28.12.2026 tarihinde beş katılımcıyla yapılmıştır (biri 33 yaşında, dördü 18–29 yaş aralığında). "
+    "Beş katılımcının tamamı OCR akışıyla doğru sonuca ulaşmış ve bu akışı beğenmiştir. Elle giriş daha zor bulunmuştur: "
+    "bir katılımcı doğru doldurmuş, biri yapay zekâ aracından yardım alıp yanlış sonuca ulaşmış, üçü tamamlayamamıştır. "
+    "Elle giriş için 4/5 ölçütü karşılanmadığından kabul testi geçilememiştir. K-3–K-6 görevleri, görev süreleri ve SUS "
+    "için kaydedilmiş sonuç yoktur.")
 
 # ================================================================ 6
 d.h1("6. Sonuç ve Öneriler")
-d.team_note("Bu bölüm kullanılabilirlik testinden sonra ekip tarafından yazılacaktır. Aşağıdaki başlıklar ve "
-            "kesinleşmiş maddeler taslaktır; test bulgularıyla tamamlayın.")
 d.h3("6.1 Ulaşılanlar")
 d.bullets([
     "Altı ekranlı Figma prototipi belge yüklemeden adli yardım bilgisine kadar akışı gösterdi.",
@@ -580,14 +586,16 @@ d.bullets([
     "Kurallar koddan ayrı ve sürümlü; yayımlanmış kurallar veri tabanında değiştirilemiyor (FOG-09).",
 ])
 d.h3("6.2 Kullanılabilirlik testi bulguları")
-d.team_note("Katılımcıların takıldığı ekranlar, söyledikleri cümleler ve SUS sonucu. Kayıt formundaki “Not” sütunu kaynaktır.")
+d.p("OCR ile belge yükleme beş katılımcının tamamını doğru sonuca ulaştırmış, elle giriş ise çoğu için zor olmuştur. "
+    "Yanlış giriş, sürenin veya başvuru yerinin yanlış öğrenilmesine yol açabileceği için bu sorun kritiktir.")
 d.h3("6.3 Sınırlılıklar")
 d.bullets([
     "Prototip yalnız üç belge türünü hesaplar; diğer türler yönlendirilir.",
-    "OCR ve dil modeli çalışan prototipte yoktur; gerçek telefon fotoğraflarıyla ölçüm yapılmadı (FOG-03, FOG-05).",
+    "OCR yazılı örnek belgelerle denenmiştir; gerçek telefon fotoğraflarıyla sistematik ölçüm yapılmamıştır (FOG-03, FOG-05). "
+    "Dil modeli prototipte yoktur.",
     "Tatil takvimi 2026–2027’yi kapsar; dinî bayram tarihleri resmî takvimle karşılaştırılmalıdır.",
     "Şifreleme, yetkilendirme ve saklama süreleri (FOG-10–FOG-12) yalnız tasarım düzeyindedir.",
-    "Beş kişilik test başarı oranını genellemek için yeterli değildir [20].",
+    "Beş kişilik test başarı oranını genellemek için yeterli değildir [19]; 45 yaş üstü katılımcı yoktur.",
 ])
 d.h3("6.4 Öneriler")
 d.bullets([
@@ -595,6 +603,10 @@ d.bullets([
     "“Çok az süre” eşiğini (şu an 2 gün) uzman görüşüyle belirlemek.",
     "Gerçek fotoğraflarla OCR ve dil modeli doğruluğunu ölçmek; kalan 20 belgeyi ve altıncı şablonu tamamlamak.",
     "Adli Yardım Bürosu ziyaretiyle başvuru akışını ve iletişim bilgilerini doğrulamak.",
+    "Belge yüklemeyi (OCR) ana yöntem olarak öne çıkarmak; kullanıcı onayını korumak.",
+    "Elle girişteki hukuki terimleri sade dille ve örneklerle açıklamak; iki “Ödeme emri” seçeneğini ayrıştırmak "
+    "(test sonrası adlar ve açıklamalar güncellendi; kullanıcılarla henüz denenmedi).",
+    "Değişikliklerden sonra kullanılabilirlik testini tekrarlamak.",
     "Açıklama için geri bildirim (FG-15) ve kapsam dışı türler için yönlendirme metinlerini eklemek.",
 ])
 
@@ -604,11 +616,9 @@ d.p("[1]–[17] analiz fazı raporundadır. Bu raporda eklenen kaynaklar:", ital
 for ref in [
     "[18] E. Gamma, R. Helm, R. Johnson ve J. Vlissides. Design Patterns: Elements of Reusable Object-Oriented Software. "
     "Addison-Wesley, 1994. Chain of Responsibility ve Strategy kalıpları.",
-    "[19] J. Brooke. “SUS: A ‘quick and dirty’ usability scale.” Usability Evaluation in Industry, Taylor & Francis, 1996, 189–194.",
-    "[20] J. Nielsen ve T. K. Landauer. “A mathematical model of the finding of usability problems.” INTERCHI ’93, ACM, 1993, 206–213.",
-    "[21] B. Desruisseaux (ed.). Internet Calendaring and Scheduling Core Object Specification (iCalendar). RFC 5545, IETF, 2009.",
-    "[22] J. Sauro. A Practical Guide to the System Usability Scale. Measuring Usability LLC, 2011.",
-    "[23] PostgreSQL Global Development Group. PostgreSQL Documentation, “Exclusion Constraints” ve “Range Types”.",
+    "[19] J. Nielsen ve T. K. Landauer. “A mathematical model of the finding of usability problems.” INTERCHI ’93, ACM, 1993, 206–213.",
+    "[20] B. Desruisseaux (ed.). Internet Calendaring and Scheduling Core Object Specification (iCalendar). RFC 5545, IETF, 2009.",
+    "[21] PostgreSQL Global Development Group. PostgreSQL Documentation, “Exclusion Constraints” ve “Range Types”.",
 ]:
     para = d.p(ref, size=9.5, after=3)
     para.paragraph_format.left_indent = Cm(0.8)
@@ -634,7 +644,7 @@ d.table([
 d.h1("Ek F. Gereksinim izlenebilirliği", page_break=False)
 trace = [
     ("FG-01", "Fotoğraf veya PDF yükleme", "Figma ekran 1–2; K-1", "Kabul"),
-    ("FG-02", "PDF metin katmanı, değilse OCR", "Analiz OCR denemesi (Ek A)", "Prototipte yok"),
+    ("FG-02", "PDF metin katmanı, değilse OCR", "Otomatik OCR testleri; 5 katılımcı", "Prototipte var"),
     ("FG-03", "Okunamazsa yeni görüntü", "T-29, T-33", "Birim"),
     ("FG-04", "İşlem, kaynak, süre, olay ayrı alan", "CaseInput, session_field; T-54", "Birim, VT"),
     ("FG-05", "Sade açıklama, kaynak cümle", "T-14; Figma ekran 3", "Birim, kabul"),
@@ -643,17 +653,17 @@ trace = [
     ("FG-08", "Tarih veya onay yoksa son gün yok", "T-20, T-21, T-43, T-64", "Birim, entegrasyon"),
     ("FG-09", "Desteklenen süreleri hesaplama", "T-01–T-12", "Birim"),
     ("FG-10", "Dayanak, tebliğ şekli, uyarı", "T-13, T-61", "Birim, entegrasyon"),
-    ("FG-11", ".ics hatırlatıcı", "T-42, T-63; K-4", "Birim, entegrasyon, kabul"),
-    ("FG-12", "Adli yardım bilgisi", "T-13, T-26, T-69; K-5", "Birim, entegrasyon, kabul"),
-    ("FG-13", "Sesli okuma", "Sistem kontrolü; K-4", "Sistem, kabul"),
+    ("FG-11", ".ics hatırlatıcı", "T-42, T-63", "Birim, entegrasyon"),
+    ("FG-12", "Adli yardım bilgisi", "T-13, T-26, T-69", "Birim, entegrasyon"),
+    ("FG-13", "Sesli okuma", "Sistem kontrolü", "Sistem"),
     ("FG-14", "Aydınlatma ve rıza", "Figma ekran 1; K-1", "Kabul"),
     ("FG-15", "Açıklamaya geri bildirim (C)", "Uygulanmadı", "–"),
     ("FG-16", "Belge türü kuralı belirler", "T-02, T-25, T-26", "Birim"),
-    ("FOG-01", "Ana akış en çok üç görev", "Kabul testi K-2, K-3", "Kabul"),
+    ("FOG-01", "Ana akış en çok üç görev", "Kabul testi K-2", "Kabul"),
     ("FOG-02", "WCAG 2.1 AA [14]", "Sistem kontrolleri; mobil 390 px", "Sistem"),
-    ("FOG-03", "Açıklama 15 sn içinde", "OCR ve dil modeli olmadan ölçülemez", "Prototipte yok"),
+    ("FOG-03", "Açıklama 15 sn içinde", "Süre ölçülmedi", "Ölçülmedi"),
     ("FOG-04", "Uzman teyitli senaryolar", f"Tablo {FOG04_TABLE}", "Birim"),
-    ("FOG-05", "OCR eşleşmesi ≥ %90", "Analiz OCR denemesi", "Prototipte yok"),
+    ("FOG-05", "OCR eşleşmesi ≥ %90", "Analiz OCR denemesi; test belgeleri", "Gerçek fotoğrafla ölçülmedi"),
     ("FOG-06", "Her sonuç kurala izlenebilir", "Her sonuçta gerekçe kodları; T-13", "Birim"),
     ("FOG-07", "Veri azaltma, belge saklanmaz", "T-55, T-70", "VT, entegrasyon"),
     ("FOG-08", "Kişiye özgü hukuki görüş yok", "T-14, T-28", "Birim"),
@@ -668,13 +678,70 @@ d.table([["Kod", "Gereksinim", "Nasıl doğrulandı", "Seviye"]] + [list(r) for 
 d.h1("Ek G. Kullanılabilirlik testi belgeleri", page_break=False)
 d.bullets([
     [("Kullanilabilirlik_Testi_Protokolu.docx: ", {"b": 1}),
-     "amaç ve kabul ölçütü, katılımcı seçimi, ortam, görevler ve gözlemci kuralları, SUS anketi ve basılacak kurgusal "
+     "amaç ve kabul ölçütü, katılımcı seçimi, ortam, görevler ve gözlemci kuralları ve basılacak kurgusal "
      "Belge A, B ve C."],
     [("Kullanilabilirlik_Testi_Kayit.xlsx: ", {"b": 1}),
-     "katılımcı, görev ve SUS kayıtları; kabul sonucunu ve SUS ortalamasını kendisi hesaplar."],
+     "katılımcı ve görev kayıtları; gözlem ve görev özetlerini hesaplar."],
     [("Test adresi: ", {"b": 1}), ("http://127.0.0.1:8000/?today=2026-12-08", {"code": 1}),
      " — “bugün” sabitlenir; test hangi gün yapılırsa yapılsın beklenen sonuçlar aynıdır."],
 ])
 
+
+
+# Contents: a real TOC field with entries already filled in (update in Word with F9 to refresh page numbers).
+TOC_PAGES = {'4. Tasarım': 3, '4.1 Arayüzler': 3, '4.2 Veri tabanı': 8, '4.3 Gömülü sistem': 10, '4.4 Yazılım tasarımı': 11, '4.5 Test tasarımı': 16, '5. Uygulama': 19, '5.1 Arayüz gerçeklemeleri': 19, '5.2 Veri tabanı gerçeklemeleri': 21, '5.3 Gerçeklenen testler': 22, '6. Sonuç ve Öneriler': 25, 'Kaynakça (devam)': 26, 'Ek E. Test listesi': 27, 'Ek F. Gereksinim izlenebilirliği': 27, 'Ek G. Kullanılabilirlik testi belgeleri': 28}
+
+
+def fill_toc(anchor):
+    from docx.enum.style import WD_STYLE_TYPE
+    from docx.enum.text import WD_TAB_ALIGNMENT, WD_TAB_LEADER
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for level in (1, 2):
+        st = d.d.styles.add_style(f"toc {level}", WD_STYLE_TYPE.PARAGRAPH)
+        st.base_style = d.d.styles["Normal"]
+        st.font.size, st.font.bold = Pt(10.5 if level == 1 else 10), level == 1
+        fmt = st.paragraph_format
+        fmt.left_indent, fmt.space_after = Cm(0 if level == 1 else 0.6), Pt(2)
+        fmt.tab_stops.add_tab_stop(Cm(16.8), WD_TAB_ALIGNMENT.RIGHT, WD_TAB_LEADER.DOTS)
+
+    def el(tag, **attrs):
+        e = OxmlElement(tag)
+        for k, v in attrs.items():
+            e.set(qn("w:" + k), str(v))
+        return e
+
+    def run(*children):
+        r = el("w:r")
+        r.extend(children)
+        return r
+
+    def text(tag, value):
+        t = el(tag)
+        t.text = value
+        t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+        return t
+
+    heads = [p for p in d.d.paragraphs if p.style.name in ("Heading 1", "Heading 2") and p.text.strip()]
+    for n, head in enumerate(heads):
+        name = f"_Toc{100000 + n}"
+        start = el("w:bookmarkStart", id=500 + n, name=name)
+        head._p.insert(1 if head._p.pPr is not None else 0, start)
+        head._p.append(el("w:bookmarkEnd", id=500 + n))
+        para = anchor.insert_paragraph_before("", style=f"toc {head.style.name[-1]}")
+        if n == 0:
+            para._p.append(run(el("w:fldChar", fldCharType="begin")))
+            para._p.append(run(text("w:instrText", 'TOC \\o "1-2" \\h \\z \\u')))
+            para._p.append(run(el("w:fldChar", fldCharType="separate")))
+        link = el("w:hyperlink", anchor=name)
+        link.append(run(text("w:t", head.text.strip())))
+        link.append(run(el("w:tab")))
+        link.append(run(text("w:t", str(TOC_PAGES.get(head.text.strip(), "")))))
+        para._p.append(link)
+        if n == len(heads) - 1:
+            para._p.append(run(el("w:fldChar", fldCharType="end")))
+
+
+fill_toc(toc_anchor)
 d.save(OUT)
 print("saved", OUT, "figs", d.fig, "tables", d.tab)

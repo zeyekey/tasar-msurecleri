@@ -74,8 +74,8 @@
       <fieldset>
         <legend>Belgenin başlığında ne yazıyor?</legend>
         <div class="choices">
-          <label class="choice"><input type="radio" name="document_type" value="GENERAL_PAYMENT_ORDER"> Ödeme emri</label>
-          <label class="choice"><input type="radio" name="document_type" value="BILL_PAYMENT_ORDER"><span>Ödeme emri <small>Çek, senet veya poliçeye dayalı (kambiyo)</small></span></label>
+          <label class="choice"><input type="radio" name="document_type" value="GENERAL_PAYMENT_ORDER"><span>Ödeme emri <small>Senet veya çek yoksa bunu seçin (Örnek No: 7)</small></span></label>
+          <label class="choice"><input type="radio" name="document_type" value="BILL_PAYMENT_ORDER"><span>Senet / çek ödeme emri <small>Belgede “Kambiyo” veya “Örnek No: 10” yazar</small></span></label>
           <label class="choice"><input type="radio" name="document_type" value="CIVIL_JUDGMENT"><span>Mahkeme kararı <small>Hukuk mahkemesi, gerekçeli karar</small></span></label>
           <label class="choice"><input type="radio" name="document_type" value="OUT_OF_SCOPE"> Başka bir belge</label>
           <label class="choice"><input type="radio" name="document_type" value="UNKNOWN"> Emin değilim</label>
@@ -86,8 +86,8 @@
       <fieldset>
         <legend>Belge size nasıl ulaştı?</legend>
         <div class="choices">
-          <label class="choice"><input type="radio" name="notification_method" value="STANDARD"> Elden teslim edildi</label>
-          <label class="choice"><input type="radio" name="notification_method" value="ELECTRONIC"> e-Tebligat ile geldi</label>
+          <label class="choice"><input type="radio" name="notification_method" value="STANDARD"><span>Elden teslim edildi <small>Kâğıt belge size veya evden birine verildi</small></span></label>
+          <label class="choice"><input type="radio" name="notification_method" value="ELECTRONIC"><span>e-Tebligat ile geldi <small>Elektronik adresinize (UETS / e-Devlet) geldi</small></span></label>
           <label class="choice"><input type="radio" name="notification_method" value="DOOR_AFFIX"><span>Kapıya ihbarname yapıştırıldı <small>Belge muhtara bırakıldı</small></span></label>
           <label class="choice"><input type="radio" name="notification_method" value="UNKNOWN"> Emin değilim</label>
         </div>

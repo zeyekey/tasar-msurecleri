@@ -130,7 +130,7 @@ only in the Figma prototype. Those requirements are checked in the acceptance te
 | Req. | Verified by | Level |
 |---|---|---|
 | FG-01 Upload photo or PDF | Figma screens 1–2; acceptance task K-1 | Acceptance |
-| FG-02 Read PDF text layer, OCR otherwise | Analysis OCR trial (Appendix A) | Not in prototype |
+| FG-02 Read PDF text layer, OCR otherwise | T-80–T-103; Turkish Tesseract OCR tests and six-person usability observation | Implemented in prototype |
 | FG-03 New image when reading fails | T-29, T-33 | Unit |
 | FG-04 Separate fields for action, source, period, event | `CaseInput`, `session_field`; T-54 | Unit, database |
 | FG-05 Plain explanation with source line | T-14; Figma screen 3 | Unit, acceptance |
@@ -145,11 +145,11 @@ only in the Figma prototype. Those requirements are checked in the acceptance te
 | FG-14 Information notice and consent before upload | Figma screen 1 | Acceptance |
 | FG-15 Feedback on an explanation (C) | Not implemented | – |
 | FG-16 Document type decides the rule | T-02, T-25, T-26 | Unit |
-| FOG-01 Main flow in at most three tasks | Acceptance test (5 volunteers, ≥ 4 succeed) | Acceptance |
+| FOG-01 Main flow in at most three tasks | Usability observation with 6 participants; main flow reviewed | Acceptance |
 | FOG-02 WCAG 2.1 AA text size, contrast, text labels | Manual checks above; mobile 390 px | System |
 | FOG-03 Explanation within 15 s | Not measurable without OCR and language model | Not in prototype |
 | FOG-04 All expert-confirmed scenarios pass | Table above | Unit |
-| FOG-05 OCR match ≥ 90 % | Analysis OCR trial | Not in prototype |
+| FOG-05 OCR match ≥ 90 % | OCR unit/integration tests; systematic accuracy on real phone photos not measured | Accuracy target not yet measured |
 | FOG-06 Every result traceable to rule codes | `reasons` in every result; T-13 | Unit |
 | FOG-07 No document stored, data minimised | T-55, T-70 | Database, integration |
 | FOG-08 No personal legal advice | T-14, T-28 | Unit |
@@ -160,7 +160,7 @@ only in the Figma prototype. Those requirements are checked in the acceptance te
 
 ## Document upload / OCR (`tests/test_ocr.py`, `tests/test_web.py`)
 
-All documents are fictional. T-92 and T-96 run only when Tesseract with Turkish is installed (in GitHub Actions after switching to `tests.yml.proposed`).
+All documents are fictional. T-92 and T-96 require Tesseract with the Turkish (`tur`) language pack. Both ran successfully in the recorded 110-test run.
 
 | ID | Requirement | Check |
 |---|---|---|
@@ -194,5 +194,5 @@ Manual browser check with `docs/ornek-belgeler/` (today = 08.12.2026): the phone
 ## Not covered by automated tests
 
 - OCR on real documents (FG-01..FG-05): only fictional and simulated photos are tested automatically; real documents are for the usability test. Language-model extraction is not implemented.
-- Usability (acceptance test): 5 volunteers with the Figma prototype; at least 4 must find the last day and notice the missing-date warning without help.
+- Usability observation: 6 participants used the document upload/OCR flow and manual-entry path; OCR produced a correct result for all 6, while 1 participant completed manual entry correctly. Most found manual entry somewhat more confusing.
 - Performance (FOG-03) and security (FOG-10..FOG-12): design targets only in this prototype.

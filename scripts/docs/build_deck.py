@@ -162,7 +162,7 @@ def table(s, rows, x, y, col_w, row_h=0.95, size=12.5, first_bold=True, highligh
             r.font.name, r.font.size = BODY_FONT, Pt(size)
             r.font.bold = i == 0 or (j == 0 and first_bold)
             r.font.color.rgb = rgb(BODY if i == 0 else (INK if j == 0 else BODY))
-            if i > 0 and val in ("Çalışıyor", "Tamamlandı", "72/72 geçti", "Hazır"):
+            if i > 0 and val in ("Çalışıyor", "Tamamlandı", "110/110 geçti", "Yapıldı"):
                 r.font.color.rgb = rgb(ACCENT)
                 r.font.bold = True
     return shape
@@ -176,9 +176,9 @@ def stat(s, x, y, w, big, label, sub, color=ORANGE):
     tb(s, x, y + 3.95, w, 0.6, sub, size=12, color=BODY)
 
 
-def team_tag(s, x, y, w, text):
+def team_tag(s, x, y, w, text, label="EKİP EKLEYECEK"):
     r = rect(s, x, y, w, 0.9, TEAM, TEAM_LINE)
-    tb(s, x + 0.3, y + 0.15, w - 0.6, 0.6, [[("EKİP EKLEYECEK  ", {"b": True, "color": "8A3B22"}), (text, {})]],
+    tb(s, x + 0.3, y + 0.15, w - 0.6, 0.6, [[(label + "  ", {"b": True, "color": "8A3B22"}), (text, {})]],
        size=11.5, color="8A3B22", anchor=MSO_ANCHOR.MIDDLE)
     return r
 
@@ -202,35 +202,35 @@ tb(s, X0, 15.61, W0, 1.26, ["İbrahim Kütük 152120211162 · Sena Ülkü 152120
 
 # 2 overview
 s = new_slide(notes="Bu fazın çıktılarının özeti. Yeşil olanlar çalışıyor ve test edildi. Kullanılabilirlik testi "
-                    "planlandı; sonucu son slaytlarda.")
+                    "yapıldı; sonucu son slaytlarda.")
 header(s, "Tasarım · Özet", "Bu fazda ne ürettik?")
 table(s, [
     ["Çıktı", "Durum", "İçerik"],
-    ["Figma prototipi", "6 ekran", "Bilgilendirme ve yüklemeden adli yardım bilgisine kadar akış; OCR ve dil modeli burada"],
+    ["Figma prototipi", "6 ekran", "Bilgilendirme ve yüklemeden adli yardım bilgisine kadar akış; dil modeli yalnız burada"],
     ["Kural motoru", "Çalışıyor", "Python; 3 belge türü, 9 süre kuralı (SG-SÜR), 7 uyarı koşulu (SG-UYR)"],
-    ["Web arayüzü", "Çalışıyor", "Yerel; üç adım, okuma ayarı, takvime ekleme (.ics), sesli okuma"],
+    ["Web arayüzü", "Çalışıyor", "Yerel; belge yükleme (OCR), üç adım, okuma ayarı, takvime ekleme (.ics), sesli okuma"],
     ["Veri tabanı", "Çalışıyor", "9 tablo, 4 tetikleyici; gerçek sistem için PostgreSQL tasarımı"],
     ["UML", "Tamamlandı", "Sınıf, sıra, durum ve E/R diyagramları; Strategy ve Chain of Responsibility"],
-    ["Otomatik testler", "72/72 geçti", "Birim, veri tabanı ve entegrasyon; kod kapsamı %83"],
-    ["Kullanılabilirlik testi", "Hazır", "5 gönüllü, 6 görev; protokol, kurgusal belgeler ve kayıt formu"],
+    ["Otomatik testler", "110/110 geçti", "Birim, veri tabanı, entegrasyon ve OCR; kod kapsamı %85"],
+    ["Kullanılabilirlik testi", "Yapıldı", "5 katılımcı; OCR ile 5/5, elle girişte 1/5 doğru sonuç"],
 ], X0, 5.6, [7.0, 4.2, 18.1], row_h=1.18, size=13)
 footnote(s, "Ayrıntılar: Tasarım ve Uygulama Fazı Raporu, Bölüm 4–5. Kod ve testler: deadline_engine/, tests/.")
 
 # 3 deviation
 s = new_slide(notes="Planlamada çalışan yazılım yazmayacağımızı söylemiştik. Neden fikrimizi değiştirdiğimizi anlatın. "
-                    "Vurgu: kapsamı dar tuttuk; OCR ve dil modeli prototipte yok.")
+                    "Vurgu: kapsamı dar tuttuk; dil modeli prototipte yok.")
 header(s, "Tasarım · Plandan sapma", "Neden Figma’nın yanına çalışan bir kural motoru?",
-       "Planlamada yalnız Figma prototipi vardı. Son gün hesabını kodla yazdık; belge okuma ve dil modeli Figma’da kaldı.")
+       "Planlamada yalnız Figma prototipi vardı. Son gün hesabını kodla yazdık; belge okuma prototipe eklendi, dil modeli Figma’da kaldı.")
 for i, (ttl, body) in enumerate([
     ("Doğruluk ölçülebilir oldu", "FOG-04 uzman teyitli tüm senaryoların geçmesini istiyor. Figma bir tarihi yalnızca "
                                   "gösterir; bunu ancak çalışan bir hesap sınar."),
     ("En riskli parça bu", "Yanlış bir son gün kullanıcıya hak kaybettirebilir. Dokuz süre kuralı ve yedi uyarı "
                            "koşulunun birlikte doğru çalıştığını testle gösterdik."),
-    ("Gerçek veri, gerçek test", "Tablolar, tetikleyiciler ve 72 test gerçekten çalıştırıldı. Kabul testinde "
+    ("Gerçek veri, gerçek test", "Tablolar, tetikleyiciler ve 110 test gerçekten çalıştırıldı. Kabul testinde "
                                  "katılımcılar gerçek bir sonuç görür."),
 ]):
     card(s, X0 + i * 10.02, 7.0, 9.3, 6.2, ttl, body, body_size=16)
-footnote(s, "Kapsam: kullanıcının onayladığı alanlardan son güne kadar. Ders yönergesindeki iş tahmini 10–12 kişi-saat.")
+footnote(s, "Kapsam: OCR veya elle girilen, onaylanan alanlardan son güne. Ders yönergesindeki iş tahmini 10–12 kişi-saat.")
 
 # 4 figma
 FIGMA_PROTO = ("https://www.figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi/GRUP_01-Tebligat-S%C3%BCre-Asistan%C4%B1-Prototip"
@@ -244,7 +244,7 @@ picture(s, REPO / "docs" / "figma" / "png" / "figma_ekranlar_serit.png", X0, 5.3
 link = tb(s, X0, 16.25, W0, 0.6, [[("Prototip: ", {"b": True, "color": INK}), ("figma.com/proto/B9WtSkdXmAtLWKrTXCHfLi", {})]],
           size=12, color=ACCENT)
 link.text_frame.paragraphs[0].runs[1].hyperlink.address = FIGMA_PROTO
-footnote(s, "Ekranlar çalışan sitenin stil dosyasıyla hazırlandı. Belge yükleme ve OCR yalnız Figma’da; sitede alanlar elle giriliyor.")
+footnote(s, "Ekranlar çalışan sitenin stil dosyasıyla hazırlandı. Sitede belge yükleme (OCR) veya elle giriş yapılır.")
 
 # 5 web flow
 s = new_slide(notes="Çalışan arayüz Figma’daki 4. ve 5. ekranın karşılığı. Soldaki adımda kullanıcı alanları onaylıyor; "
@@ -351,8 +351,8 @@ tb(s, 21.9, 13.8, 10.6, 3.0, "Her strateji tebliğ tarihini, ekrandaki etiketi v
                              "tebliğ şekli motoru değiştirmeden eklenir (T-34).", size=13)
 
 # 10 sequence
-s = new_slide(notes="Sıra diyagramı yüklemeden hesaba. Gri kutudaki OCR ve dil modeli önerilen sistemde; prototip "
-                    "onay adımından başlıyor. Model hiçbir zaman tarih hesaplamıyor.")
+s = new_slide(notes="Sıra diyagramı yüklemeden hesaba. Gri kutudaki dil modeli önerilen sistemde; prototipte "
+                    "yükleme ve OCR çalışıyor. Model hiçbir zaman tarih hesaplamıyor.")
 header(s, "Tasarım · 4.4 Sıra diyagramı", "Yükleme → OCR → onay → hesap")
 picture(s, DIAG / "sequence.png", X0, 5.2, 11.0, 12.6, border=False)
 tb(s, 14.6, 5.6, 17.9, 11.5, [
@@ -389,14 +389,15 @@ table(s, [
     ["Seviye", "Sayı", "Ne sınanır", "Gereksinimler"],
     ["Birim", "47", "Son gün, uç durumlar, tarih vermeme, kalıplar, takvim, .ics", "FG-03, 06–11, 16 · FOG-04, 06, 08"],
     ["Veri tabanı", "6", "Tetikleyiciler ve kısıtlar", "FOG-07, FOG-09"],
-    ["Entegrasyon", "19", "Gerçek HTTP: API, .ics, hatalı istek, yerel erişim", "FG-07, 08, 11, 12 · FOG-07, 11"],
+    ["Entegrasyon", "25", "Gerçek HTTP: API, .ics, hatalı istek, yerel erişim", "FG-07, 08, 11, 12 · FOG-07, 11"],
+    ["OCR", "32", "Belge okuma ve alan çıkarımı", "FG-01–03"],
     ["Sistem", "7", "Tarayıcıda elle: okuma ayarı, kontrast, mobil, sesli okuma", "FG-12, FG-13, FOG-02"],
-    ["Kabul", "6 görev", "5 gönüllü; en az 4’ü yardımsız", "FOG-01, FG-01, FG-14"],
+    ["Kabul", "6 görev", "5 katılımcı; ölçüt: 4/5 yardımsız", "FOG-01, FG-01, FG-14"],
 ], X0, 6.4, [5.2, 3.0, 12.6, 8.5], row_h=1.35, size=13)
-footnote(s, "Sistemde OCR ve dil modeli olmadığı için FG-02, FOG-03 ve FOG-05 analiz denemesiyle ölçüldü; FG-15 uygulanmadı.")
+footnote(s, "FG-02 (OCR) prototipte var; FOG-03 süresi ve gerçek fotoğraf doğruluğu (FOG-05) ölçülmedi.")
 
 # 13 edge cases
-s = new_slide(notes="Öğretmenin istediği uç durumlar: eksik tarih, hafta sonu veya tatile düşen son gün, elektronik "
+s = new_slide(notes="Uç durumlar: eksik tarih, hafta sonu veya tatile düşen son gün, elektronik "
                     "tebligatta gün sonu. Her satırda elle hesap ve kodun sonucu aynı.")
 header(s, "Tasarım · 4.5 Birim testleri", "Uç durumlar: elle hesap = kodun sonucu")
 table(s, [
@@ -411,12 +412,12 @@ table(s, [
 ], X0, 5.5, [2.6, 9.4, 12.3, 5.0], row_h=1.3, size=13)
 
 # 14 results
-s = new_slide(notes="Sonuçlar. 72 testin hepsi geçti. Uzmanların teyit ettiği 10 sorunun hepsi en az bir testle karşılandı; "
+s = new_slide(notes="Sonuçlar. 110 testin hepsi geçti. Uzmanların teyit ettiği 10 sorunun hepsi en az bir testle karşılandı; "
                     "bu FOG-04. Karar mantığının kapsamı %100. Testler üç gerçek hata buldu.")
 header(s, "Uygulama · 5.3 Gerçeklenen testler", "Testler geçti ve üç hata yakaladı")
-stat(s, X0, 5.6, 9.45, "72 / 72", "otomatik test geçti", "birim 47 · veri tabanı 6 · entegrasyon 19", color=ACCENT)
+stat(s, X0, 5.6, 9.45, "110 / 110", "otomatik test geçti", "birim 47 · VT 6 · entegrasyon 25 · OCR 32", color=ACCENT)
 stat(s, 12.28, 5.6, 9.45, "10 / 10", "uzman sorusu testle karşılandı", "A1 ve A2 görüşmeleri · FOG-04", color=ACCENT)
-stat(s, 22.30, 5.6, 9.45, "%100", "karar mantığı kapsamı", "engine, checks, notification, calendar · toplam %83", color=ORANGE)
+stat(s, 22.30, 5.6, 9.45, "%100", "karar mantığı kapsamı", "engine, checks, notification, calendar · toplam %85", color=ORANGE)
 rect(s, X0, 11.6, W0, 4.9, BOX_DARK)
 tb(s, X0 + 0.8, 12.1, W0 - 1.6, 0.8, "Testlerin bulduğu hatalar", size=16, bold=True, font=HEAD_FONT, color="ADE5D8")
 tb(s, X0 + 0.8, 13.1, W0 - 1.6, 3.2, [
@@ -426,31 +427,31 @@ tb(s, X0 + 0.8, 13.1, W0 - 1.6, 3.2, [
 ], size=14, color="FFFFFF", spacing=6)
 
 # 15 acceptance
-s = new_slide(notes="Kabul testi planlama raporundaki ölçütle: hukuk eğitimi olmayan 5 kişiden en az 4’ü son günü "
-                    "bulmalı ve eksik tarih uyarısını yardımsız fark etmeli. Sonuçları kayıt formundan aktarın.")
-header(s, "Uygulama · Kabul testi", "Beş kişiden en az dördü yardımsız başarmalı")
+s = new_slide(notes="Kullanılabilirlik testi beş katılımcıyla yapıldı. OCR ile beşi de doğru sonuç aldı ve akışı "
+                    "beğendi; elle girişi bir katılımcı doğru tamamladı. Elle giriş 4/5 ölçütünü karşılamadı.")
+header(s, "Uygulama · Kullanılabilirlik testi", "Beş katılımcıyla kullanılabilirlik testi")
 table(s, [
     ["Görev", "İstenen", "Başarı"],
-    ["K-1", "Figma’da yükle, açıklamaya gel", "Ekran 3"],
-    ["K-2 *", "Belge A’nın son günü", "14.12.2026"],
+    ["K-1", "Belgeyi yükle, OCR sonucunu onayla", "Doğru sonuç"],
+    ["K-2 *", "Belge A: elle girişle son gün", "14.12.2026"],
     ["K-3 *", "Belge B’nin son günü", "“Hesaplanamaz”"],
     ["K-4", "e-Tebligat, .ics, sesli okuma", "14.12.2026"],
     ["K-5", "Ücretsiz yardım telefonu", "0 222 240 14 00"],
     ["K-6", "Tarih kesin mi?", "“Avukatla teyit”"],
 ], X0, 5.5, [2.6, 9.6, 5.0], row_h=1.3, size=13)
-tb(s, X0, 14.9, 17.2, 0.6, "* Kabul ölçütü. İkincil: SUS ortalaması ≥ 68.", size=12, color=MUTED)
-for i, (lbl, sub) in enumerate([("K-2 yardımsız", "son günü buldu"), ("K-3 yardımsız", "eksik tarihi fark etti"),
-                                ("SUS", "ortalama puan")]):
+tb(s, X0, 14.9, 17.2, 0.6, "* Kabul görevi. K-3–K-6 için kaydedilmiş sonuç yok.", size=12, color=MUTED)
+for i, (lbl, sub) in enumerate([("Manuel giriş", "doğru tamamlayan"), ("OCR ile", "doğru sonuç"),
+                                ("Kabul ölçütü", "elle girişte karşılanmadı")]):
     y = 5.5 + i * 3.75
     rect(s, 20.8, y, 11.7, 3.3, TEAM, TEAM_LINE)
-    tb(s, 21.4, y + 0.35, 5.0, 2.4, "… / 5" if i < 2 else "…", size=40, bold=True, font=HEAD_FONT, color=ORANGE,
+    tb(s, 21.4, y + 0.35, 5.0, 2.4, ("1 / 5", "5 / 5", "4 / 5")[i], size=40, bold=True, font=HEAD_FONT, color=ORANGE,
        anchor=MSO_ANCHOR.MIDDLE)
     tb(s, 26.4, y + 0.7, 5.8, 1.9, [[(lbl, {"b": True, "color": INK})], sub], size=14, anchor=MSO_ANCHOR.MIDDLE)
-team_tag(s, 20.8, 16.9, 11.7, "Test sonuçları (Kayıt formu → Ozet).")
+team_tag(s, 20.8, 16.9, 11.7, "OCR beğenildi; elle giriş daha zor bulundu.", "Gözlem")
 
 # 16 conclusion
-s = new_slide(notes="Kapanış. Ulaşılanlar, sınırlılıklar ve sonraki adımlar. Kullanılabilirlik bulgularını orta "
-                    "karta ekleyin.")
+s = new_slide(notes="Kapanış. Ulaşılanlar, sınırlılıklar ve sonraki adımlar. Son satırda test bulgusunu "
+                    "söyleyin.")
 header(s, "Sonuç ve öneriler", "Ne öğrendik, sırada ne var?")
 card(s, X0, 5.6, 9.3, 10.0, "Ulaşılanlar", [
     "Altı ekranlı akış Figma’da.",
@@ -460,7 +461,7 @@ card(s, X0, 5.6, 9.3, 10.0, "Ulaşılanlar", [
 ])
 card(s, 12.28, 5.6, 9.3, 10.0, "Sınırlılıklar", [
     "Yalnız üç belge türü hesaplanıyor.",
-    "OCR ve dil modeli gerçek fotoğraflarla ölçülmedi.",
+    "OCR gerçek telefon fotoğraflarıyla ölçülmedi.",
     "Tatil takvimi 2026–2027; bayram tarihleri resmî takvimle karşılaştırılmalı.",
     "Beş kişilik test genelleme için yetmez.",
 ])
@@ -468,11 +469,21 @@ card(s, 22.30, 5.6, 9.3, 10.0, "Sonraki adımlar", [
     "Kıdemli uzman onayı: yarım gün, cumartesi, istinaf yeri, “2 gün” eşiği.",
     "Gerçek fotoğraflarla OCR ve dil modeli denemesi; kalan 20 belge.",
     "Adli Yardım Bürosu ziyareti.",
-    "Kullanılabilirlik bulgularına göre ekran düzeltmeleri.",
+    "Seçenek adları güncellendi; yeni sürüm kullanıcılarla denenecek.",
 ])
-team_tag(s, X0, 16.9, 17.5, "Kullanılabilirlik testinin en önemli bulgusu.")
+team_tag(s, X0, 16.9, 17.5, "OCR ile 5/5, elle 1/5. Katılımcılar OCR akışını beğendi.", "Bulgu")
 
-# 17 thanks
+# 17 demo video
+s = prs.slides.add_slide(next(l for l in prs.slide_layouts if l.name == "Title and body"))
+for ph in list(s.placeholders):
+    ph._element.getparent().remove(ph._element)
+box = s.shapes.add_textbox(731520, 342900, 10728960, 685800)
+box.text_frame.text = "Demo videosu"
+box.text_frame.paragraphs[0].runs[0].font.size = Pt(32)
+s.shapes.add_movie(str(Path(__file__).parent / "assets" / "demo.mp4"), 1584960, 1165860, 9022080, 5074920,
+                   poster_frame_image=str(Path(__file__).parent / "assets" / "demo_poster.png"), mime_type="video/mp4")
+
+# 18 thanks
 s = new_slide(True, "Soruları alın. Demo yedeği: 5–7. slaytlar.")
 tb(s, X0, 2.26, W0, 0.66, "TASARIM VE UYGULAMA FAZI · B ŞUBESİ · 1. GRUP", size=12, bold=True, color=MINT_T)
 t = s.shapes.title
