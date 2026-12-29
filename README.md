@@ -6,11 +6,11 @@ Part of the ESOGÜ Tasarım Süreçleri project *"Yapay Zekâ Destekli Hukuk ve 
 
 This module turns fields that were read from a legal document and **confirmed by the user** into a last day, or explains why it will not give one. It implements the rules from the analysis report (SG-SÜR-01..09, SG-UYR-01..07). It can also read an uploaded photo or PDF of the document with OCR and pre-fill the form (optional, see "Document upload (OCR)"); the user still checks and confirms every field. It does no language-model work.
 
-## Demo video
+## Demo Video
 
-[![Demo videosunu izle](scripts/docs/assets/demo_thumbnail.png)](scripts/docs/assets/demo.mp4)
+[![Watch the demo video](scripts/docs/assets/demo_thumbnail.png)](scripts/docs/assets/demo.mp4)
 
-▶ Videoyu açmak için resme tıklayın (2 dk).
+▶ Click the thumbnail to watch the 2-minute demo.
 
 ## Figma prototype
 
