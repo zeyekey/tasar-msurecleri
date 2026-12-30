@@ -195,15 +195,25 @@ def test_t30_expired_refers(engine: DeadlineEngine) -> None:
     assert result.last_day is None
 
 
-@pytest.mark.parametrize(("today", "status"), [
-    (date(2026, 12, 16), Status.REFER),   # 0 days left
-    (date(2026, 12, 15), Status.REFER),   # 1 day left
-    (date(2026, 12, 14), Status.OK),      # 2 days left
+@pytest.mark.parametrize(("today", "days_left", "notice"), [
+    (date(2026, 12, 16), 0, "Son gün bugün."),
+    (date(2026, 12, 15), 1, "Son güne 1 gün kaldı."),
+    (date(2026, 12, 14), 2, None),
 ])
-def test_t31_too_little_time(engine: DeadlineEngine, today: date, status: Status) -> None:
-    """T-31: Wed 09.12 + 7 = Wed 16.12; fewer than 2 days left -> refer (SG-UYR-05)."""
+def test_t31_too_little_time(engine: DeadlineEngine, today: date, days_left: int,
+                             notice: str | None) -> None:
+    """T-31: Wed 09.12 + 7 = Wed 16.12; fewer than 2 days -> date plus urgent notice (SG-UYR-05)."""
     result = engine.calculate(case(GEN, STD, date(2026, 12, 9)), today=today)
-    assert result.status is status
+    assert result.status is Status.OK
+    assert result.last_day == date(2026, 12, 16)
+    assert result.days_left == days_left
+    assert ("TOO_LITTLE_TIME" in result.reasons) is (notice is not None)
+    if notice is None:
+        assert result.urgent_notice is None
+    else:
+        assert result.urgent_notice.startswith(notice)
+        assert "Adli Yardım Bürosu'na hemen başvurun" in result.urgent_notice
+        assert result.legal_aid is not None
 
 
 def test_t32_uncovered_calendar_year_refers(engine: DeadlineEngine) -> None:

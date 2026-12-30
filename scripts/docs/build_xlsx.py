@@ -13,7 +13,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else str(
-    Path(__file__).resolve().parents[2] / "docs" / "kullanilabilirlik-testi" / "Kullanilabilirlik_Testi_Kayit.xlsx")
+    Path(__file__).resolve().parents[2] / "docs" / "kullanilabilirlik-testi" / "Kullanilabilirlik_Testi_Bos.xlsx")
+if Path(OUT).exists():
+    raise SystemExit(f"Mevcut dosya korunuyor. Boş form için yeni dosya adı seçin: {OUT}")
 FONT = "Arial"
 DARK, ACCENT, MINT, INPUT = "123C40", "166D66", "E7F4F1", "FFF4CC"
 thin = Side(style="thin", color="C9DDD8")
@@ -26,11 +28,11 @@ WRAP = Alignment(wrap_text=True, vertical="top")
 CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 PARTS = ["P1", "P2", "P3", "P4", "P5"]
 TASKS = [
-    ("K-1", "Figma: yükle ve açıklama ekranına gel", "Ekran 3’e yardımsız ulaşır"),
-    ("K-2", "Belge A: itiraz için son gün", "14.12.2026"),
+    ("K-1", "Belgeyi yükle ve OCR sonucunu onayla", "OCR ile doğru sonuç"),
+    ("K-2", "Belge A: elle girişle son gün", "14.12.2026"),
     ("K-3", "Belge B: eksik tebliğ tarihi", "Hesaplanamaz; tebliğ tarihi eksik"),
     ("K-4", "Belge C: e-Tebligat, .ics, sesli oku", "14.12.2026 + .ics + sesli oku"),
-    ("K-5", "Adli yardım telefonunu bul", "0 222 240 14 00"),
+    ("K-5", "Adli yardım telefonunu bul", "0 222 240 71 72"),
     ("K-6", "Soru: tarih kesin mi?", "Bilgilendirme amaçlı; avukatla teyit"),
 ]
 RESULTS = '"Yardımsız,Yardımla,Başarısız"'
@@ -192,5 +194,7 @@ ws["E12"].font = B
 ws.conditional_formatting.add("H4:H9", FormulaRule(formula=['H4="Karşılanmadı"'], fill=PatternFill("solid", fgColor="F9D6CC")))
 ws.conditional_formatting.add("H4:H9", FormulaRule(formula=['H4="Karşılandı"'], fill=PatternFill("solid", fgColor="D5EFE6")))
 
+from workbook_checks import configure
+configure(wb)
 wb.save(OUT)
 print("saved", OUT)

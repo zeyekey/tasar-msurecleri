@@ -58,29 +58,35 @@
       <p class="lead">Belgenize bakarak seçin. Emin değilseniz "Emin değilim" deyin.
         Belgeniz yanınızda değil mi? <button class="linklike" id="example-2" type="button">Kurgusal bir örnekle deneyin</button>.</p>
 
-      <!-- Upload (FG-01..FG-05, FG-14): shown only when OCR is available on the server -->
+      <!-- Upload (FG-01..FG-05, FG-14): OCR or text PDF support -->
       <section class="upload" id="upload-box" hidden>
         <h3>Belgenizi yükleyin <span class="muted">(isteğe bağlı)</span></h3>
-        <p class="hint">Fotoğraf veya PDF yükleyin; aşağıdaki alanları sizin için dolduralım. Her bilgiyi siz kontrol edip onaylarsınız.</p>
+        <p class="hint" id="upload-hint">Fotoğraf veya PDF yükleyin. Okunan bilgileri belgenizle karşılaştırın. PDF’de yalnızca ilk üç sayfa okunur. Demo için kurgusal belge kullanın.</p>
         <label class="check"><input type="checkbox" id="ocr-consent">
-          <span>Belgemin okunmak için gönderilmesini kabul ediyorum. Belge <b>kaydedilmez</b>; okunduktan hemen sonra silinir.</span></label>
+          <span>Belgemin okunması için uygulama sunucusuna gönderilmesini kabul ediyorum. Uygulama belgeyi kalıcı olarak saklamaz.</span></label>
+        <label class="check" id="ai-wrap" hidden><input type="checkbox" id="ai-consent">
+          <span id="ai-consent-text"></span></label>
         <label class="btn secondary upload-btn" id="file-label" aria-disabled="true">
           <input type="file" id="doc-file" accept="image/jpeg,image/png,image/webp,image/tiff,application/pdf" disabled>
-          Fotoğraf çek / dosya seç
+          <span id="upload-label">Fotoğraf çek / dosya seç</span>
         </label>
         <div id="upload-status" class="upload-status" aria-live="polite"></div>
+        <div id="ai-box" aria-live="polite" hidden></div>
+        <button class="linklike" id="clear-upload" type="button" hidden>Belgeden gelen bilgileri temizle ve elle başla</button>
       </section>
 
       <fieldset>
         <legend>Belgenin başlığında ne yazıyor?</legend>
         <div class="choices">
-          <label class="choice"><input type="radio" name="document_type" value="GENERAL_PAYMENT_ORDER"><span>Ödeme emri <small>Senet veya çek yoksa bunu seçin (Örnek No: 7)</small></span></label>
+          <label class="choice"><input type="radio" name="document_type" value="GENERAL_PAYMENT_ORDER"><span>Genel haciz ödeme emri <small>“Örnek No: 7” veya “genel haciz” ifadesini arayın.</small></span></label>
           <label class="choice"><input type="radio" name="document_type" value="BILL_PAYMENT_ORDER"><span>Senet / çek ödeme emri <small>Belgede “Kambiyo” veya “Örnek No: 10” yazar</small></span></label>
-          <label class="choice"><input type="radio" name="document_type" value="CIVIL_JUDGMENT"><span>Mahkeme kararı <small>Hukuk mahkemesi, gerekçeli karar</small></span></label>
-          <label class="choice"><input type="radio" name="document_type" value="OUT_OF_SCOPE"> Başka bir belge</label>
+          <label class="choice"><input type="radio" name="document_type" value="CIVIL_JUDGMENT"><span>Mahkeme kararı <small>İstinaf yolu açık hukuk mahkemesi kararı</small></span></label>
+          <label class="choice"><input type="radio" name="document_type" value="OUT_OF_SCOPE"> <span>Başka bir belge <small>Örneğin vergi dairesi ödeme emri veya kesin karar</small></span></label>
           <label class="choice"><input type="radio" name="document_type" value="UNKNOWN"> Emin değilim</label>
         </div>
         <p class="from-doc" id="src_document_type" hidden></p>
+        <label class="check" id="excluded-civil-wrap" hidden><input type="checkbox" id="excluded-civil">
+          <span>Karar kesin veya nafaka, velayet, iş davası gibi adli tatilde de görülen bir işe ait <small class="muted">(bu durumda son gün hesaplanmaz)</small></span></label>
       </fieldset>
 
       <fieldset>
@@ -95,22 +101,25 @@
       </fieldset>
 
       <fieldset>
+        <legend id="issue_label">Belgenin üzerindeki düzenleme (veya karar) tarihi nedir?</legend>
+        <p class="hint" id="issue_hint">Belgenin yazıldığı gün. Süreyi başlatmaz; tebliğ tarihiyle karışmasın diye ayrı soruyoruz. Yazmıyorsa boş bırakın.</p>
+        <input type="date" id="issue_date" aria-labelledby="issue_label" aria-describedby="issue_hint issue_date_echo">
+        <p class="date-echo" id="issue_date_echo" aria-live="polite"></p>
+        <p class="from-doc" id="src_issue_date" hidden></p>
+      </fieldset>
+
+      <fieldset>
         <legend id="event_label">Hangi tarihte?</legend>
         <p class="hint" id="event_hint">Önce belgenin nasıl ulaştığını seçin.</p>
-        <input type="date" id="event_date" aria-labelledby="event_label">
+        <input type="date" id="event_date" aria-labelledby="event_label" aria-describedby="event_hint event_date_echo">
         <p class="date-echo" id="event_date_echo" aria-live="polite"></p>
         <p class="from-doc" id="src_event_date" hidden></p>
-        <label class="check"><input type="checkbox" id="no_event"> Bu tarihi bilmiyorum</label>
+        <label class="check"><input type="checkbox" id="no_event"> <span>Bu tarihi bilmiyorum <small class="muted">(belgede yazmıyorsa bunu seçin; düzenleme tarihini yazmayın)</small></span></label>
       </fieldset>
 
       <details class="more">
         <summary>Belgede başka tarih var mı? Özel bir durum var mı?</summary>
         <div>
-          <label class="field" for="issue_date">Düzenleme tarihi</label>
-          <p class="hint">Belgenin yazıldığı gün. Süreyi başlatmaz; karışmasın diye ayrı soruyoruz.</p>
-          <input type="date" id="issue_date">
-          <p class="date-echo" id="issue_date_echo" aria-live="polite"></p>
-          <p class="from-doc" id="src_issue_date" hidden></p>
           <div id="read_wrap" hidden style="margin-top:14px">
             <label class="field" for="read_date">e-Tebligatı açtığınız gün</label>
             <p class="hint">Hesabı değiştirmez.</p>
@@ -123,11 +132,12 @@
         </div>
       </details>
 
+      <p class="note info" id="review-changes" role="status" hidden>Bilgiler değişti. Lütfen tekrar kontrol edip onaylayın.</p>
       <label class="check confirm"><input type="checkbox" id="confirmed"> <span><b>Bilgileri belgemle karşılaştırdım, doğru.</b></span></label>
 
       <div class="buttons">
         <button class="btn secondary" type="button" id="back1">‹ Geri</button>
-        <button class="btn" type="submit">Son günü hesapla ›</button>
+        <button class="btn" id="calculate" type="submit">Son günü hesapla ›</button>
       </div>
     </form>
 

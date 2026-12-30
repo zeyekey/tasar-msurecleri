@@ -29,7 +29,7 @@ ESKİŞEHİR 9. İCRA DAİRESİ
 (Genel haciz yolu ile takiplerde)
 Dosya No: 2026/00001 Esas
 Borçlu: Kurgusal Borçlu
-Borcunuzu tebliğden itibaren 10 gün içinde ödemeniz, borca itirazınızı 7 gün içinde bildirmeniz ihtar olunur.
+Borcunuzu tebliğden itibaren 7 gün içinde ödemeniz, borca itirazınızı 7 gün içinde bildirmeniz ihtar olunur.
 Düzenleme tarihi: 02.12.2026
 TEBLİĞ MAZBATASI
 Tebliğ tarihi: 07.12.2026
@@ -144,9 +144,22 @@ def write_pdf(text: str, path: Path) -> None:
     c.save()
 
 
+def comparison_pdfs(out_dir: Path) -> None:
+    """Use dates that expose a wrong classification instead of hiding it on a weekend."""
+    for name, form, days in (("6-genel-haciz", 7, 7), ("7-senet", 10, 5), ("8-celiski", 7, 5)):
+        text = (
+            f"ÖDEME EMRİ\nÖrnek No: {form}\n\n"
+            f"Borca itirazınızı {days} gün içinde bildirebilirsiniz.\n"
+            "Düzenleme tarihi: 27.11.2026\n"
+            "Tebliğ tarihi: 01.12.2026\nTeslim alan: Muhatabın kendisi (bizzat)"
+        )
+        write_pdf(text, out_dir / f"{name}.pdf")
+
+
 def main(out_dir: Path) -> None:
     """Write PNG, phone-style JPEG and PDF versions of the samples."""
     out_dir.mkdir(parents=True, exist_ok=True)
+    comparison_pdfs(out_dir)
     for name, text in SAMPLES.items():
         page = render_page(text)
         page.save(out_dir / f"{name}.png")

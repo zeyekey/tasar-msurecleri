@@ -67,8 +67,7 @@
   applyPrefs();
 
   // ================================================= read-aloud voice (FG-13)
-  // The browser's own voices are used; text never leaves the computer. Quality depends on
-  // the browser and operating system: Edge on Windows offers natural Turkish voices.
+  // Browser voices may run on the device or use an online service.
   const hasSpeech = "speechSynthesis" in window;
   function turkishVoices() {
     if (!hasSpeech) return [];
@@ -155,7 +154,7 @@
       const test = el("button", { class: "btn secondary", type: "button", text: "Dinle" });
       test.onclick = () => speak("Merhaba. Belgenizdeki süreyi birlikte bulalım. Son gün, yirmi iki Aralık.");
       voiceBody.append(
-        el("p", { class: "hint", text: "En doğal ses otomatik seçilir. Farklı bir ses deneyebilirsiniz." }),
+        el("p", { class: "hint", text: "Bazı sesler metni çevrim içi bir hizmete gönderebilir. Demo için kurgusal belge kullanın." }),
         el("div", { class: "voice-row" },
           el("label", { class: "sr", for: "voice", text: "Ses" }), select,
           el("label", { class: "sr", for: "rate", text: "Hız" }), rate, test));
@@ -173,9 +172,9 @@
     box.append(el("p", {}, el("b", { text: aid.name })));
     if (aid.location) box.append(el("p", {}, el("b", { text: "Büro yeri: " }), aid.location));
     if (aid.address) box.append(el("p", {}, el("b", { text: "Baro adresi: " }), aid.address));
-    if (aid.phone) box.append(el("p", {}, el("b", { text: "Telefon: " }),
+    if (aid.phone) box.append(el("p", {}, el("b", { text: "Büro telefonu: " }),
       el("a", { href: "tel:" + aid.phone.replace(/\s/g, ""), text: aid.phone })));
-    if (aid.email) box.append(el("p", {}, el("b", { text: "E-posta: " }),
+    if (aid.email) box.append(el("p", {}, el("b", { text: "Büro e-postası: " }),
       el("a", { href: "mailto:" + aid.email, text: aid.email })));
     if (aid.url) box.append(el("p", {}, el("a", { href: aid.url, target: "_blank", rel: "noopener", text: "Baronun Adli Yardım Bürosu sayfası" })));
     return box;
@@ -217,22 +216,70 @@
     DOOR_AFFIX: ["İhbarname kapıya hangi gün yapıştırıldı?", "İhbarnamede yazan gün; muhtardan aldığınız gün değil."],
     UNKNOWN: ["Hangi tarihte?", "Belgenin nasıl ulaştığı belli değilse son gün hesaplanmaz."],
   };
+  let extractionIssue = null;
+  let documentPeriodDays = null;
+  let aiAnswer = null;
+  let revision = 0;
+  let pendingUpload = null;
+
+  function invalidateConfirmation() {
+    revision++;
+    if ($("confirmed").checked) $("review-changes").hidden = false;
+    $("confirmed").checked = false;
+    yearReconfirmed = sameDayConfirmed = false;
+    isExample = false;
+  }
+
   function updateMethod() {
     const m = form.notification_method.value;
     const [label, hint] = methodText[m] || ["Hangi tarihte?", "Önce belgenin nasıl ulaştığını seçin."];
     $("event_label").textContent = label;
     $("event_hint").textContent = hint;
     $("read_wrap").hidden = m !== "ELECTRONIC";
+    // SG-UYR-06: only a court judgment can be final or heard during the judicial recess.
+    $("excluded-civil-wrap").hidden = form.document_type.value !== "CIVIL_JUDGMENT";
   }
+  // A confirmed date belongs to a particular service method. A switch from
+  // delivery to electronic arrival (or vice versa) must not reuse that date.
+  form.addEventListener("input", (e) => {
+    if (e.target.type === "date") invalidateConfirmation();
+  });
   form.addEventListener("change", (e) => {
-    if (e.target.name === "notification_method") updateMethod();
-    if (e.target.id === "no_event") $("event_date").disabled = e.target.checked;
+    const t = e.target;
+    if (t.id === "confirmed") {
+      $("review-changes").hidden = true;
+      revision++;
+      return;
+    }
+    if (t.id === "ocr-consent" || t.id === "ai-consent" || t.id === "doc-file") return;
+    invalidateConfirmation();
+    if (t.name === "notification_method") {
+      $("event_date").value = $("read_date").value = "";
+      $("src_event_date").hidden = $("src_read_date").hidden = true;
+      $("no_event").checked = $("event_date").disabled = false;
+      updateMethod();
+      echoDates();
+    }
+    if (t.name === "document_type") updateMethod();
+    if (t.id === "no_event") $("event_date").disabled = t.checked;
+  });
+  $("today").addEventListener("input", () => {
+    invalidateConfirmation();
+    if (!$("step3").hidden) show(2);
   });
   function resetForm() {
-    // The upload consent lives inside the form; keep the user's choice across resets.
-    const consent = $("ocr-consent") ? $("ocr-consent").checked : false;
+    if (pendingUpload) pendingUpload.abort();
+    pendingUpload = null;
+    $("calculate").disabled = false;
+    revision++;
+    yearReconfirmed = sameDayConfirmed = false;
+    extractionIssue = documentPeriodDays = null;
+    $("review-changes").hidden = true;
     form.reset();
-    if ($("ocr-consent")) $("ocr-consent").checked = consent;
+    $("doc-file").disabled = true;
+    $("clear-upload").hidden = true;
+    $("file-label").setAttribute("aria-disabled", "true");
+    form.querySelector("details.more").open = false;
     $("event_date").disabled = false;
     isExample = false;
     clearSources();
@@ -244,6 +291,7 @@
   // use fixed fictional documents on any day.
   $("today").value = kept.get("today") || iso(new Date());
   let yearReconfirmed = false;
+  let sameDayConfirmed = false;
   let isExample = false;
 
   function payload() {
@@ -254,19 +302,27 @@
       issue_date: $("issue_date").value || null,
       read_date: $("read_wrap").hidden ? null : ($("read_date").value || null),
       user_confirmed: $("confirmed").checked,
+      extraction_issue: extractionIssue,
+      document_period_days: documentPeriodDays,
       year_reconfirmed: yearReconfirmed,
+      same_day_confirmed: sameDayConfirmed,
       irregular_notification_suspected: $("irregular").checked,
       user_asks_strategy: $("strategy").checked,
+      excluded_civil_case: form.document_type.value === "CIVIL_JUDGMENT" && $("excluded-civil").checked,
       today: $("today").value || null,
     };
   }
 
   async function calculate() {
+    if (pendingUpload) return;
+    const requestRevision = ++revision;
     try {
       const res = await postJson("/api/calculate", payload());
       const data = await res.json();
+      if (requestRevision !== revision) return;
       if (res.ok) render(data); else renderMessage("NEEDS_INPUT", "Bir sorun oluştu", data.error || "İstek işlenemedi.");
     } catch {
+      if (requestRevision !== revision) return;
       renderMessage("NEEDS_INPUT", "Sunucuya ulaşılamadı", "Uygulamanın çalıştığından emin olun.");
     }
     show(3);
@@ -309,6 +365,9 @@
   function clearSources() {
     for (const id of SRC_IDS) { const n = $(id); if (n) { n.hidden = true; n.replaceChildren(); } }
     const st = $("upload-status"); if (st) st.replaceChildren();
+    $("ai-box").hidden = true;
+    $("ai-box").replaceChildren();
+    aiAnswer = null;
   }
   function showSource(id, cand, shown) {
     const n = $(id);
@@ -325,15 +384,38 @@
     $("upload-status").replaceChildren(...parts.map((p) => (typeof p === "string" ? el("p", { text: p }) : p)));
   }
 
+  // Plain-language text from the language model. It is only shown: no form field and no
+  // calculation uses it (SG-SÜR-01). Step 2 says that it is ready; the result page shows it.
+  function showExplanation(ai) {
+    if (!ai) return;
+    aiAnswer = ai.status === "ok" ? ai : null;
+    const box = $("ai-box");
+    box.hidden = false;
+    box.className = "note info";
+    box.replaceChildren(el("p", { text: aiAnswer
+      ? "Sade açıklama hazır. Bilgileri onaylayınca sonuç sayfasında göreceksiniz."
+      : "Sade açıklama hazırlanamadı. Bu, bilgilerinizi ve son gün hesabını etkilemez." }));
+  }
+  function explanationCard() {
+    return el("section", { class: "ai-card", "aria-label": "Belge ne diyor? Yapay zekâ açıklaması" },
+      el("h3", {}, "Belge ne diyor? ", el("span", { class: "ai-tag", text: "Yapay zekâ açıklaması" })),
+      el("p", { class: "ai-text", text: aiAnswer.explanation }),
+      el("p", { class: "ai-source" }, "Belgedeki dayanak: ", el("q", { text: aiAnswer.source_sentence })),
+      el("p", { class: "hint", text: "Bu açıklama hata içerebilir; belgenizle karşılaştırın. Son günü yapay zekâ hesaplamaz." }));
+  }
+
   function applyExtraction(x) {
     resetForm();
+    $("clear-upload").hidden = false;
+    extractionIssue = x.extraction_issue || null;
+    documentPeriodDays = x.document_period_days ?? null;
     if (x.document_type && x.document_type.value !== "UNKNOWN") form.document_type.value = x.document_type.value;
     if (x.notification_method) form.notification_method.value = x.notification_method.value;
     updateMethod();
-    if (x.event_date) $("event_date").value = x.event_date.value;
+    if (x.event_date?.certain) $("event_date").value = x.event_date.value;
     if (x.issue_date) $("issue_date").value = x.issue_date.value;
     if (x.read_date) $("read_date").value = x.read_date.value;
-    if (x.issue_date || x.read_date) form.querySelector("details.more").open = true;
+    if (x.read_date) form.querySelector("details.more").open = true;
     echoDates();
 
     if (x.document_type) showSource("src_document_type", x.document_type, DOC_LABELS[x.document_type.value]);
@@ -342,41 +424,81 @@
     if (x.issue_date) showSource("src_issue_date", x.issue_date, trDate(x.issue_date.value));
     if (x.read_date) showSource("src_read_date", x.read_date, trDate(x.read_date.value));
 
+    showExplanation(x.ai);
+    if (extractionIssue) {
+      uploadStatus("warn", extractionIssue === "OUT_OF_SCOPE"
+        ? "Bu belge desteklenen türlerin dışında. Son gün hesaplanmayacak."
+        : "Belgede birbiriyle çelişen bilgiler bulundu. Son gün hesaplanmayacak.",
+        "Belgeyi bir avukatla kontrol edin veya daha net bir kopya yükleyin.");
+      return;
+    }
     const notes = [];
     if (x.unreadable.length) {
       uploadStatus("warn", "Fotoğraf yeterince net okunamadı. Daha aydınlık bir yerde, belgeyi düz tutarak yeniden çekin ya da bilgileri aşağıya kendiniz girin.");
       return;
     }
     if (x.period_expression) notes.push(el("p", {}, "Belgede yazan süre: ", el("q", { text: x.period_expression.source_line })));
+    if (x.event_date && !x.event_date.certain) notes.push("Tarih güvenilir biçimde okunamadı. Belgenizde kontrol ederek kendiniz girin.");
     if (!x.event_date) notes.push("Belgede tebliğ tarihi bulunamadı. Düzenleme tarihi süreyi başlatmaz; tebliğ tarihini biliyorsanız aşağıya girin.");
     if (x.unlabeled_dates.length) {
       notes.push(`Belgede ne olduğu belli olmayan tarihler de var (${x.unlabeled_dates.map((c) => trDate(c.value)).join(", ")}); bunları otomatik kullanmadık.`);
     }
     notes.push("Lütfen aşağıdaki her alanı belgenizle karşılaştırın ve onay kutusunu işaretleyin.");
-    uploadStatus("ok", el("p", {}, el("b", { text: "Belge okundu. " }), x.text_source === "pdf_text" ? "PDF metninden alındı." : "Fotoğraftan okundu."), ...notes);
+    uploadStatus(x.event_date?.certain ? "ok" : "warn", el("p", {}, el("b", { text: "Belge okundu. " }), x.text_source === "pdf_text" ? "PDF metninden alındı." : "Fotoğraftan okundu."), ...notes);
   }
 
   async function uploadDocument(file) {
-    if (!file) return;
+    if (!file || !$("ocr-consent").checked) return;
+    // resetForm() clears the boxes, so read the second consent first.
+    const ai = !$("ai-wrap").hidden && $("ai-consent").checked ? "&ai=1" : "";
+    // Discard stale fields before reading another document, even if it fails.
+    resetForm();
     if (file.size > 10 * 1024 * 1024) { uploadStatus("warn", "Dosya 10 MB'tan büyük. Daha küçük bir fotoğraf deneyin."); return; }
+    const controller = new AbortController();
+    pendingUpload = controller;
+    const uploadRevision = revision;
+    $("calculate").disabled = true;
     uploadStatus("busy", "Belge okunuyor…");
     try {
-      const res = await fetch("/api/extract?consent=1", { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } });
+      const res = await fetch("/api/extract?consent=1" + ai, { method: "POST", signal: controller.signal, body: file, headers: { "Content-Type": "application/octet-stream" } });
       const data = await res.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+      if (uploadRevision !== revision) {
+        uploadStatus("warn", "Elle girdiğiniz bilgileri koruduk. Yükleme sonucunu kullanmak için belgeyi tekrar seçin.");
+        return;
+      }
+      pendingUpload = null;
       if (res.ok) applyExtraction(data);
+      else if (res.status === 501) uploadStatus("warn", "Bu dosya için fotoğraf okuma desteği gerekiyor. Metni seçilebilen bir PDF yükleyin veya bilgileri elle girin.");
       else if (res.status === 415) uploadStatus("warn", "Bu dosya türü okunamıyor. JPEG, PNG veya PDF yükleyin.");
       else if (res.status === 413) uploadStatus("warn", "Dosya 10 MB'tan büyük.");
       else if (res.status === 429) uploadStatus("warn", "Kısa sürede çok fazla belge yüklendi. Birkaç dakika sonra tekrar deneyin.");
       else uploadStatus("warn", "Belge okunamadı. Bilgileri aşağıya kendiniz girebilirsiniz.");
     } catch {
-      uploadStatus("warn", "Sunucuya ulaşılamadı.");
+      if (!controller.signal.aborted) uploadStatus("warn", "Sunucuya ulaşılamadı.");
     } finally {
-      $("doc-file").value = "";  // the browser forgets the file too
+      if (pendingUpload === controller) pendingUpload = null;
+      $("calculate").disabled = !!pendingUpload;
     }
   }
 
   if ($("upload-box")) {
-    fetch("/api/ocr-status").then((r) => r.json()).then((st) => { $("upload-box").hidden = !st.available; }).catch(() => {});
+    fetch("/api/ocr-status").then((r) => r.json()).then((st) => {
+      $("upload-box").hidden = !st.available && !st.pdf_text;
+      $("ai-wrap").hidden = !st.ai;
+      $("ai-consent-text").textContent = "Sade açıklama da istiyorum (isteğe bağlı). Belgenin türünü ve süresini anlatan satırların, "
+        + (st.ai_local ? "bu bilgisayarda çalışan dil modeline verilmesini" : "tarih ve numaralar gizlenerek dış bir yapay zekâ servisine gönderilmesini")
+        + " kabul ediyorum.";
+      if (!st.available && st.pdf_text) {
+        $("doc-file").accept = "application/pdf";
+        $("upload-label").textContent = "Metin içeren PDF seç";
+        $("upload-hint").textContent = "Fotoğraf okuma kapalı. Metni seçilebilen bir PDF yükleyebilir veya bilgileri elle girebilirsiniz. Yalnızca ilk üç sayfa okunur. Kurgusal bir örnek kullanın.";
+      }
+    }).catch(() => {});
+    $("clear-upload").onclick = () => {
+      resetForm();
+      form.querySelector('input[name="document_type"]').focus();
+    };
     $("ocr-consent").addEventListener("change", (e) => {
       $("doc-file").disabled = !e.target.checked;
       $("file-label").setAttribute("aria-disabled", String(!e.target.checked));
@@ -420,7 +542,7 @@
   }
 
   function render(d) {
-    const [dot, title] = heads[d.status] || ["?", d.status];
+    const [dot, title] = d.urgent_notice ? ["!", "Son gün hesaplandı · süre çok az"] : heads[d.status] || ["?", d.status];
     const { box, body } = frame(d.status, title, dot);
 
     if (d.status === "OK") {
@@ -428,6 +550,10 @@
       const [level, label] = d.days_left >= 7 ? ["green", "Zamanınız var"]
         : d.days_left >= 3 ? ["yellow", "Süre yaklaşıyor"] : ["red", "Süre çok az"];
       box.classList.add("urgency-" + level);
+      if (d.urgent_notice) {
+        body.append(el("p", { class: "note urgent", role: "alert" }, el("b", { text: "Acil: " }), d.urgent_notice + " ",
+          el("a", { href: local("/adli-yardim"), text: "Nasıl başvurulur?" })));
+      }
       body.append(
         el("p", { class: "lead", style: "margin-bottom:8px", text: d.message }),
         el("div", { class: "hint", text: "İşlem için son gün" }),
@@ -436,6 +562,7 @@
           el("span", { class: "days" }, el("span", { class: "urgency-pill", text: label }),
             d.days_left === 0 ? "Bugün" : `${d.days_left} gün kaldı`)),
       );
+      if (aiAnswer) body.append(explanationCard());
       const table = el("table", { class: "kv" });
       const rows = [
         ["Fiziksel başvuru", d.office_deadline],
@@ -455,13 +582,27 @@
       const ics = el("button", { class: "btn green", type: "button", text: "📅 Takvime ekle (.ics)" });
       ics.onclick = downloadIcs;
       body.append(el("div", { class: "buttons" }, ics, speakButton()));
-      speech = `Son gün ${spokenDate(d.last_day.iso)}. ${d.days_left} gün kaldı. ${d.rule.action}. `
+      if (d.legal_aid?.phone) {
+        const phone = d.legal_aid.phone;
+        body.append(el("p", { class: "note info" },
+          el("b", { text: d.legal_aid.name + " " }),
+          el("a", { href: "tel:" + phone.replace(/\s/g, ""), text: phone }), " · ",
+          el("a", { href: local("/adli-yardim"), text: "Nasıl başvurulur?" })));
+      }
+      speech = `Son gün ${spokenDate(d.last_day.iso)}. ${d.urgent_notice || d.days_left + " gün kaldı."} ${d.rule.action}. `
+        + (d.reasons.includes("HALF_DAY_LAST_DAY") ? "Son gün yarım gün. Adliye ve icra dairesine saat on üçe kadar başvurulabilir. " : "")
         + `Başvuru yeri: ${d.rule.authority}. ${d.warning.replace(/\((\d{2})\.(\d{2})\.(\d{4})\)/g, (m, dd, mm, yy) => spokenDate(`${yy}-${mm}-${dd}`))}`;
     } else {
       body.append(el("p", { style: "margin-top:0", text: d.message }));
+      if (aiAnswer) body.append(explanationCard());
       if (d.reasons.includes("SUSPICIOUS_YEAR")) {
         const b = el("button", { class: "btn", type: "button", text: "Yıl doğru, devam et" });
         b.onclick = () => { yearReconfirmed = true; calculate(); };
+        body.append(el("div", { class: "buttons" }, b));
+      }
+      if (d.reasons.includes("SAME_AS_ISSUE_DATE")) {
+        const b = el("button", { class: "btn", type: "button", text: "Evet, o gün ulaştı" });
+        b.onclick = () => { sameDayConfirmed = true; calculate(); };
         body.append(el("div", { class: "buttons" }, b));
       }
       body.append(el("p", { class: "note info" }, "Avukat tutamıyorsanız baronun Adli Yardım Bürosu ücretsiz destek sağlayabilir. ",
@@ -470,7 +611,6 @@
       speech = d.message;
     }
     body.append(el("p", { class: "trace", style: "margin:16px 0 0", text: "Gerekçe kodları: " + d.reasons.join(", ") }));
-    yearReconfirmed = false;
   }
 
   function renderMessage(status, title, msg) {
@@ -491,6 +631,8 @@
   if (params.has("demo")) {
     $("demo").hidden = false;
     const scenarios = [
+      ["Genel haciz · 1 Aralık", { doc: "GENERAL_PAYMENT_ORDER", m: "STANDARD", ev: "2026-12-01", today: "2026-12-02" }],
+      ["Kambiyo · 1 Aralık", { doc: "BILL_PAYMENT_ORDER", m: "STANDARD", ev: "2026-12-01", today: "2026-12-02" }],
       ["T-01 Ödeme emri", { doc: "GENERAL_PAYMENT_ORDER", m: "STANDARD", ev: "2026-12-07", today: "2026-12-08" }],
       ["T-05 e-Tebligat", { doc: "GENERAL_PAYMENT_ORDER", m: "ELECTRONIC", ev: "2026-12-01", rd: "2026-12-03", today: "2026-12-02" }],
       ["T-07 İstinaf + adli tatil", { doc: "CIVIL_JUDGMENT", m: "STANDARD", ev: "2026-07-13", today: "2026-07-14" }],
@@ -511,7 +653,7 @@
         $("issue_date").value = s.iss || "";
         $("read_date").value = s.rd || "";
         echoDates();
-        form.querySelector("details.more").open = !!(s.iss || s.rd);
+        form.querySelector("details.more").open = !!s.rd;
         $("today").value = s.today;
         show(2);
       };

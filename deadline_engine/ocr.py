@@ -72,6 +72,7 @@ class Extraction:
         mean_confidence: Mean Tesseract word confidence (0-100), ``None`` for text PDFs.
         unreadable: Field names that could not be read; the UI asks for a new photo.
         unlabeled_dates: Dates found without a label; shown, never assigned.
+        lines: Text lines for the optional explanation; never returned to the page.
     """
 
     text_source: str
@@ -83,13 +84,18 @@ class Extraction:
     issue_date: Candidate | None = None
     read_date: Candidate | None = None
     period_expression: Candidate | None = None
+    document_period_days: int | None = None
+    extraction_issue: str | None = None
     unreadable: list[str] = field(default_factory=list)
     unlabeled_dates: list[Candidate] = field(default_factory=list)
     line_count: int = 0
+    lines: list[str] = field(default_factory=list, repr=False)
 
     def to_json(self) -> dict[str, Any]:
         """Return a JSON-serialisable dict (the full text is deliberately left out)."""
-        return asdict(self)
+        data = asdict(self)
+        del data["lines"]
+        return data
 
 
 # --------------------------------------------------------------------------- text helpers
@@ -102,8 +108,10 @@ _NUMERIC_DATE = re.compile(r"(?<!\d)(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{
 _TEXT_DATE = re.compile(
     r"(?<!\d)(\d{1,2})\s+(" + "|".join(MONTHS_TR) + r")\s+(\d{4})(?!\d)", re.IGNORECASE
 )
+# Match folded Turkish, including standalone labels such as "İtiraz süresi: 5 gündür".
 _PERIOD = re.compile(
-    r"((?:\d{1,2}|bir|iki|üç|beş|yedi|on|on beş|onbeş)\s*(?:\(\s*\w+\s*\))?\s*(?:gün|hafta))\s+içinde"
+    r"\b((?:\d+|on\s*bes|bir|iki|uc|bes|yedi|on)\s*(?:\(\s*\w+\s*\))?\s*"
+    r"(?:gun|hafta))(?:dur|dir|tir|tur)?\b"
 )
 
 
@@ -178,15 +186,30 @@ def detect_document_type(lines: list[str]) -> Candidate:
     def found(kind: DocumentType, *hits: tuple[str, bool]) -> Candidate:
         return Candidate(kind.value, hits[0][0], certain=all(exact for _, exact in hits))
 
-    order = _find_title(lines, "ödeme emri")
-    if order:
-        bill = _find_title(lines, "kambiyo")
-        if bill:
-            return found(DocumentType.BILL_PAYMENT_ORDER, bill, order)
-        return found(DocumentType.GENERAL_PAYMENT_ORDER, order)
+    # Scope wins even when the title also contains "Ödeme emri".
     out_of_scope = _find_title(lines, *OUT_OF_SCOPE_MARKERS)
     if out_of_scope:
         return found(DocumentType.OUT_OF_SCOPE, out_of_scope)
+    for line in lines:
+        if re.search(r"\b(?:kesindir|kesin olarak karar verildi|istinaf yolu kapali(?:dir)?)\b", _fold(line)):
+            return Candidate(DocumentType.OUT_OF_SCOPE.value, line)
+
+    order = _find_title(lines, "ödeme emri")
+    if order:
+        forms = {}
+        for line in lines:
+            for number in re.findall(r"\bornek\s*(?:no(?:su)?\.?|numarasi)\s*[:.]?\s*(\d+)\b", _fold(line)):
+                forms[number] = line
+        bill = _find_title(lines, "kambiyo")
+        general = _find_title(lines, "genel haciz")
+        if (set(forms) - {"7", "10"} or
+                (("10" in forms or bill) and ("7" in forms or general))):
+            return Candidate(DocumentType.UNKNOWN.value, next(iter(forms.values()), order[0]), False)
+        if "10" in forms:
+            return found(DocumentType.BILL_PAYMENT_ORDER, (forms["10"], True), order)
+        if bill:
+            return found(DocumentType.BILL_PAYMENT_ORDER, bill, order)
+        return found(DocumentType.GENERAL_PAYMENT_ORDER, order)
     court = _find_title(lines, "hukuk mahkemesi")
     judgment = _find_title(lines, "gerekçeli karar")
     appeal = _find_title(lines, "istinaf")
@@ -256,22 +279,70 @@ def classify_dates(lines: list[str]) -> tuple[dict[str, Candidate], list[Candida
     return labelled, unlabeled
 
 
-def _period_expression(lines: list[str]) -> Candidate | None:
-    """Return the period sentence for the objection/appeal (FG-04).
+_DURATION_NUMBERS = {
+    "bir": 1, "iki": 2, "uc": 3, "bes": 5, "yedi": 7, "on": 10, "onbes": 15,
+}
 
-    A payment order also states a payment period ("10 gün içinde ödeyiniz"), so the
-    match closest to "itiraz" or "istinaf" wins; otherwise the first period found.
-    """
-    period_lines = [ln for ln in lines if _PERIOD.search(tr_lower(ln))]
-    if not period_lines:
+
+def _duration_days(expression: str) -> int | None:
+    """Normalise an explicit duration; inconsistent numbers are never guessed."""
+    compact = _fold(expression).replace(" ", "")
+    parts = re.fullmatch(r"(\w+)(?:\((\w+)\))?(gun|hafta)", compact)
+    if parts is None:
         return None
-    keyed = [ln for ln in period_lines if re.search(r"itiraz|istinaf", tr_lower(ln))]
-    line = (keyed or period_lines)[0]
-    low = tr_lower(line)
-    key = re.search(r"itiraz|istinaf", low)
-    matches = list(_PERIOD.finditer(low))
-    best = min(matches, key=lambda m: abs(m.start() - key.start())) if key else matches[0]
-    return Candidate(best.group(1), line, certain=bool(keyed))
+
+    def number(token: str) -> int | None:
+        return int(token) if token.isdecimal() and len(token) < 5 else _DURATION_NUMBERS.get(token)
+
+    value = number(parts[1])
+    if not value or (parts[2] and number(parts[2]) != value):
+        return None
+    return value * (7 if parts[3] == "hafta" else 1)
+
+
+def _read_period(lines: list[str], result: Extraction) -> None:
+    """Keep payment-only text informational. Compare only explicit objections/appeals."""
+    fallback = None
+    days: set[int] = set()
+    for i, line in enumerate(lines):
+        if (i and _PERIOD.match(_fold(line))
+                and re.search(r"\b(?:itiraz|istinaf) suresi\s*:?\s*$", _fold(lines[i - 1]))):
+            line = lines[i - 1] + " " + line
+        # Do not attach a payment deadline from the previous sentence to an objection.
+        for clause in re.split(r"[,;.!?]|\bve\b", line, flags=re.I):
+            folded = _fold(clause)
+            matches = list(_PERIOD.finditer(folded))
+            if not matches:
+                continue
+            if fallback is None:
+                first = matches[0]
+                fallback = Candidate(tr_lower(clause[first.start(1):first.end(1)]), line, certain=False)
+            keys = list(re.finditer(r"\b(?:itiraz|istinaf)", folded))
+            if not keys:
+                continue
+            # In a mixed clause, a duration that belongs to the payment alone
+            # must not be substituted for a missing objection period.
+            payment = list(re.finditer(r"\bode\w*", folded))
+            for match in matches:
+                def distance(key: re.Match) -> int:
+                    return max(match.start() - key.end(), key.start() - match.end(), 0)
+
+                if payment and min(map(distance, payment)) < min(map(distance, keys)):
+                    continue
+                expression = tr_lower(clause[match.start(1):match.end(1)])
+                value = _duration_days(expression)
+                if value is None:
+                    result.extraction_issue = "CONFLICTING_EVIDENCE"
+                else:
+                    days.add(value)
+                if result.period_expression is None:
+                    result.period_expression = Candidate(expression, line, certain=value is not None)
+    if len(days) > 1:
+        result.extraction_issue = "CONFLICTING_EVIDENCE"
+    elif days:
+        result.document_period_days = days.pop()
+    if result.period_expression is None:
+        result.period_expression = fallback
 
 
 def extract_fields(text: str, text_source: str = "pdf_text",
@@ -286,7 +357,7 @@ def extract_fields(text: str, text_source: str = "pdf_text",
     lines = _clean_lines(text)
     quality = "good" if mean_confidence is None or mean_confidence >= GOOD_CONFIDENCE else "low"
     result = Extraction(text_source=text_source, quality=quality,
-                        mean_confidence=mean_confidence, line_count=len(lines))
+                        mean_confidence=mean_confidence, line_count=len(lines), lines=lines)
     result.document_type = detect_document_type(lines)
     result.notification_method = detect_method(lines)
     labelled, result.unlabeled_dates = classify_dates(lines)
@@ -300,7 +371,11 @@ def extract_fields(text: str, text_source: str = "pdf_text",
     }.get(method or "", "service_date")
     result.event_date = labelled.get(event_key)
 
-    result.period_expression = _period_expression(lines)
+    _read_period(lines, result)
+    if result.document_type.value == DocumentType.OUT_OF_SCOPE:
+        result.extraction_issue = "OUT_OF_SCOPE"
+    elif result.document_type.value == DocumentType.UNKNOWN and result.document_type.source_line:
+        result.extraction_issue = "CONFLICTING_EVIDENCE"
 
     if quality == "low":
         if result.event_date is None:
@@ -320,6 +395,15 @@ def _tesseract_cmd() -> str | None:
         if c and Path(c).exists():
             return c
     return None
+
+
+def pdf_text_available() -> bool:
+    """Text PDFs can be read even without the Tesseract binary."""
+    try:
+        import pdfplumber  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def ocr_status() -> dict[str, Any]:
@@ -526,6 +610,18 @@ def _read_images(images: list[Any]) -> Extraction:
 
     search()
     best = max(readings, key=_field_score)
+    # Do not silently drop a veto or choose a duration when OCR passes disagree.
+    types = {r.document_type.value for r in readings if r.document_type
+             and r.document_type.value != DocumentType.UNKNOWN.value}
+    periods = {r.document_period_days for r in readings if r.document_period_days is not None}
+    if DocumentType.OUT_OF_SCOPE.value in types:
+        best.extraction_issue = "OUT_OF_SCOPE"
+    elif len(types) > 1 or len(periods) > 1 or any(r.extraction_issue for r in readings):
+        best.extraction_issue = "CONFLICTING_EVIDENCE"
+    elif len(periods) == 1 and best.document_period_days is None:
+        source = next(r for r in readings if r.document_period_days)
+        best.document_period_days = source.document_period_days
+        best.period_expression = source.period_expression
     for name in ("event_date", "issue_date"):
         chosen: Candidate | None = getattr(best, name)
         if chosen is None:
@@ -548,7 +644,6 @@ def read_document(data: bytes) -> Extraction:
     if len(data) > MAX_UPLOAD_BYTES:
         raise UnsupportedDocument("file is larger than 10 MB")
     kind = detect_kind(data)
-    status = ocr_status()
 
     if kind == "pdf":
         try:
@@ -560,6 +655,7 @@ def read_document(data: bytes) -> Extraction:
             text = "\n".join((p.extract_text() or "") for p in pages)
         if len(text.strip()) >= MIN_TEXT_LAYER_CHARS:
             return extract_fields(text, "pdf_text", None)
+        status = ocr_status()
         if not status["available"]:
             raise OcrUnavailable(status["reason"])
         import pypdfium2
@@ -571,6 +667,7 @@ def read_document(data: bytes) -> Extraction:
         finally:
             pdf_doc.close()
     else:
+        status = ocr_status()
         if not status["available"]:
             raise OcrUnavailable(status["reason"])
         images = [_load_image(data)]

@@ -1,0 +1,48 @@
+# 29.12.2026 | Windows | Python 3.12.16
+# python -m unittest discover -s tests -p test_verification.py -v
+# Local regression checks, including four text PDFs. Tesseract and camera input not exercised.
+
+test_t119_calendar_file (test_verification.LocalAPI.test_t119_calendar_file) ... ok
+test_t120_boolean_validation (test_verification.LocalAPI.test_t120_boolean_validation) ... ok
+test_t121_aid (test_verification.LocalAPI.test_t121_aid) ... ok
+test_t122_require_consent (test_verification.LocalAPI.test_t122_require_consent) ... ok
+test_t123_text_pdfs (test_verification.LocalAPI.test_t123_text_pdfs) ... ok
+test_t104_explicit_form (test_verification.Verification.test_t104_explicit_form) ... ok
+test_t105_payment_is_not_objection (test_verification.Verification.test_t105_payment_is_not_objection) ... ok
+test_t106_unsupported_wins (test_verification.Verification.test_t106_unsupported_wins) ... ok
+test_t107_final_judgment (test_verification.Verification.test_t107_final_judgment) ... ok
+test_t108_conflicting_form_numbers (test_verification.Verification.test_t108_conflicting_form_numbers) ... ok
+test_t109_multiple_objection_periods (test_verification.Verification.test_t109_multiple_objection_periods) ... ok
+test_t110_mismatch_cannot_produce_date (test_verification.Verification.test_t110_mismatch_cannot_produce_date) ... ok
+test_t111_weeks_normalised (test_verification.Verification.test_t111_weeks_normalised) ... ok
+test_t112_unconfirmed (test_verification.Verification.test_t112_unconfirmed) ... ok
+test_t113_invalid_metadata (test_verification.Verification.test_t113_invalid_metadata) ... ok
+test_t114_missing_date (test_verification.Verification.test_t114_missing_date) ... ok
+test_t115_conflicting_date_not_certain (test_verification.Verification.test_t115_conflicting_date_not_certain) ... ok
+test_t116_fixed_demo (test_verification.Verification.test_t116_fixed_demo) ... ok
+test_t117_calendar (test_verification.Verification.test_t117_calendar) ... ok
+test_t118_no_reclassification_of_unsupported_upload (test_verification.Verification.test_t118_no_reclassification_of_unsupported_upload) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.709s
+
+OK
+
+POST /api/ics -> 200
+POST /api/ics -> 409
+POST /api/ics -> 409
+POST /api/ics -> 409
+POST /api/ics -> 409
+POST /api/calculate -> 400
+GET /api/legal-aid -> 200
+POST /api/extract -> 400
+POST /api/extract -> 400
+GET /api/ocr-status -> 200
+POST /api/extract -> 200
+POST /api/calculate -> 200
+POST /api/extract -> 200
+POST /api/calculate -> 200
+POST /api/extract -> 200
+POST /api/calculate -> 200
+POST /api/extract -> 200
+POST /api/calculate -> 200

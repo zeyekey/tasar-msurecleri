@@ -4,8 +4,8 @@ autonumber "<b>0."
 actor "Vatandaş" as U
 participant "Tarayıcı\n(arayüz)" as UI
 participant "Uygulama\nsunucusu" as App
-box "Önerilen sistem: prototipte yok" #F2F2F2
 participant "OCR\n(Tesseract)" as OCR
+box "İsteğe bağlı: ayrı onayla" #F2F2F2
 participant "Dil modeli\nservisi" as LLM
 end box
 participant "Kural motoru\n(DeadlineEngine)" as Eng
@@ -20,9 +20,13 @@ alt görüntü okunamıyor
 else okunabilir
   App -> OCR : Görüntü
   OCR --> App : Ham metin
-  App -> App : Kişisel verileri maskele (FOG-07)
-  App -> LLM : Maskeli metin
-  LLM --> App : İşlem, süre ifadesi, kaynak cümle,\ntarih adayları
+  App -> App : Kurallarla alanları ayır\n(tür, tebliğ şekli, tarih, kaynak satır)
+  opt ikinci onay verildiyse
+    App -> App : Tür ve süre satırlarını seç,\ntarih ve numaraları gizle (FOG-07)
+    App -> LLM : Seçilen satırlar
+    LLM --> App : Sade açıklama + dayanak cümle
+    App -> App : Denetle: dayanak, süre,\ntarih ve tavsiye yasağı
+  end
   App -> App : Görüntüyü sil
 end
 
@@ -33,7 +37,7 @@ U -> UI : Belge türünü, tebliğ şeklini ve tarihi\nkontrol eder, düzeltir, 
 == Hesap (Figma ekran 5–6, web adım 3) ==
 UI -> App : POST /api/calculate (onaylı alanlar)
 App -> Eng : calculate(case, today)
-Eng -> Eng : Ön kontrol zinciri (8 kontrol)
+Eng -> Eng : Ön kontrol zinciri (9 kontrol)
 alt bir kontrol başarısız
   Eng --> App : NEEDS_INPUT / REFER, tarih yok
 else hepsi geçti

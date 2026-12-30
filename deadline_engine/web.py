@@ -16,7 +16,8 @@ Endpoints:
     GET  /api/ocr-status   whether uploads can be read on this server
     POST /api/extract?consent=1
                            raw PDF/image body in, field suggestions out (held in memory,
-                           never stored; the full text is not returned)
+                           never stored; the full text is not returned). With ``&ai=1`` and a
+                           configured model, a plain-language explanation is added.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import ocr
+from . import llm, ocr
 from .engine import DeadlineEngine
 from .ics import build_ics
 from .models import CaseInput, DeadlineResult, DocumentType, NotificationMethod, Status
@@ -83,6 +84,14 @@ def _opt_date(payload: dict[str, Any], key: str) -> date | None:
         raise BadRequest(f"invalid date in '{key}'") from exc
 
 
+def _flag(payload: dict[str, Any], key: str) -> bool:
+    """A string such as 'false' must never count as a confirmed checkbox."""
+    value = payload.get(key, False)
+    if not isinstance(value, bool):
+        raise BadRequest(f"'{key}' must be a boolean")
+    return value
+
+
 def parse_case(payload: dict[str, Any]) -> tuple[CaseInput, date]:
     """Convert a JSON payload into a case and the 'today' date.
 
@@ -103,17 +112,27 @@ def parse_case(payload: dict[str, Any]) -> tuple[CaseInput, date]:
     unreadable = payload.get("unreadable_fields") or []
     if not isinstance(unreadable, list) or not all(isinstance(x, str) for x in unreadable):
         raise BadRequest("'unreadable_fields' must be a list of strings")
+    period = payload.get("document_period_days")
+    if period is not None and (type(period) is not int or period < 1):
+        raise BadRequest("'document_period_days' must be a positive integer")
+    issue = payload.get("extraction_issue")
+    if issue not in (None, "OUT_OF_SCOPE", "CONFLICTING_EVIDENCE"):
+        raise BadRequest("unknown extraction issue")
     case = CaseInput(
+        document_period_days=period,
+        extraction_issue=issue,
         document_type=doc,
         notification_method=method,
         event_date=_opt_date(payload, "event_date"),
-        user_confirmed=bool(payload.get("user_confirmed")),
+        user_confirmed=_flag(payload, "user_confirmed"),
         issue_date=_opt_date(payload, "issue_date"),
         read_date=_opt_date(payload, "read_date"),
-        year_reconfirmed=bool(payload.get("year_reconfirmed")),
+        year_reconfirmed=_flag(payload, "year_reconfirmed"),
+        same_day_confirmed=_flag(payload, "same_day_confirmed"),
         unreadable_fields=tuple(unreadable),
-        irregular_notification_suspected=bool(payload.get("irregular_notification_suspected")),
-        user_asks_strategy=bool(payload.get("user_asks_strategy")),
+        irregular_notification_suspected=_flag(payload, "irregular_notification_suspected"),
+        user_asks_strategy=_flag(payload, "user_asks_strategy"),
+        excluded_civil_case=_flag(payload, "excluded_civil_case"),
     )
     today = _opt_date(payload, "today") or date.today()
     return case, today
@@ -138,6 +157,7 @@ def result_to_json(result: DeadlineResult) -> dict[str, Any]:
         "office_deadline": result.office_deadline,
         "electronic_deadline": result.electronic_deadline,
         "warning": result.warning,
+        "urgent_notice": result.urgent_notice,
         "rule": None if rule is None else {
             "code": rule.code,
             "action": rule.action,
@@ -226,13 +246,15 @@ class RateLimiter:
             return True
 
 
-def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPRequestHandler]:
+def make_handler(db: Database, trust_proxy: bool = False,
+                 llm_config: llm.Config | None = None) -> type[BaseHTTPRequestHandler]:
     """Build a request handler class bound to ``db``.
 
     Args:
         db: Database access.
         trust_proxy: Use ``X-Forwarded-For`` as the client address (only behind the
             hosting provider's proxy, never when serving locally).
+        llm_config: Language model service; ``None`` turns the explanation off.
     """
     limiter = RateLimiter(EXTRACT_LIMIT, EXTRACT_WINDOW_SECONDS)
     ocr_slots = threading.BoundedSemaphore(OCR_PARALLEL)
@@ -270,9 +292,32 @@ def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPReques
             self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"),
                        "application/json; charset=utf-8")
 
+        def _body_length(self) -> int:
+            try:
+                return int(self.headers.get("Content-Length") or 0)
+            except ValueError as exc:
+                raise BadRequest("invalid content length") from exc
+
+        def _discard_body(self, length: int) -> None:
+            """Drain bounded rejected requests without parsing or retaining the file.
+
+            Closing with unread bytes can reset a Windows connection before the
+            client receives our JSON error. Never allocate a whole rejected body.
+            """
+            self.close_connection = True
+            if not 0 < length <= 2 * ocr.MAX_UPLOAD_BYTES:
+                return
+            self.connection.settimeout(10)
+            while length > 0:
+                chunk = self.rfile.read(min(65536, length))
+                if not chunk:
+                    break
+                length -= len(chunk)
+
         def _read_payload(self) -> dict[str, Any]:
-            length = int(self.headers.get("Content-Length") or 0)
+            length = self._body_length()
             if length <= 0 or length > MAX_BODY_BYTES:
+                self._discard_body(length)
                 raise BadRequest("empty or too large request body")
             try:
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -292,27 +337,20 @@ def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPReques
         def _extract(self) -> None:
             """Read an uploaded document in memory and return field suggestions."""
             query = self.path.partition("?")[2]
+            length = self._body_length()
             if "consent=1" not in query.split("&"):
+                self._discard_body(length)
                 self._json(HTTPStatus.BAD_REQUEST, {"error": "consent required"})
                 return
-            length = int(self.headers.get("Content-Length") or 0)
             if length <= 0:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": "empty upload"})
                 return
             if length > ocr.MAX_UPLOAD_BYTES:
-                # Read and discard a moderately oversized body so the browser receives the
-                # 413 message instead of a reset connection; drop anything larger outright.
-                if length <= 2 * ocr.MAX_UPLOAD_BYTES:
-                    remaining = length
-                    while remaining > 0:
-                        chunk = self.rfile.read(min(65536, remaining))
-                        if not chunk:
-                            break
-                        remaining -= len(chunk)
-                self.close_connection = True
+                self._discard_body(length)
                 self._json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "file is larger than 10 MB"})
                 return
             if not limiter.allow(self._client()):
+                self._discard_body(length)
                 self._json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "too many uploads, try again later"})
                 return
             data = self.rfile.read(length)
@@ -326,9 +364,27 @@ def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPReques
             except Exception:  # noqa: BLE001 - a broken file must not crash the server
                 self._json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": "the file could not be read"})
             else:
-                self._json(HTTPStatus.OK, extraction.to_json())
+                answer = extraction.to_json()
+                # A second, separate consent (FG-14). Contradictory or unreadable documents
+                # are not explained.
+                if (llm_config is not None and "ai=1" in query.split("&")
+                        and self._can_explain(extraction)):
+                    explanation = llm.explain(extraction.lines, llm_config)
+                    answer["ai"] = explanation.to_json()
+                    # Outcome only: neither the document nor the answer is logged (FOG-07).
+                    print(f"Dil modeli yanıtı: {explanation.status} {explanation.reason}".rstrip(), flush=True)
+                self._json(HTTPStatus.OK, answer)
             finally:
                 del data  # the upload is not kept
+
+        def _can_explain(self, extraction: ocr.Extraction) -> bool:
+            """Supported, readable and consistent with the published rule for its type."""
+            if extraction.extraction_issue or extraction.unreadable or not extraction.document_type:
+                return False
+            with db.connect() as conn:
+                rule = Repository(conn).find_rule(DocumentType(extraction.document_type.value),
+                                                  date.today())
+            return rule is not None and extraction.document_period_days in (None, rule.period_days)
 
         def _calculate(self, payload: dict[str, Any]) -> DeadlineResult:
             case, today = parse_case(payload)
@@ -343,7 +399,12 @@ def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPReques
                 filename, content_type = PAGES[path]
                 self._send(HTTPStatus.OK, (STATIC_DIR / filename).read_bytes(), content_type)
             elif path == "/api/ocr-status":
-                self._json(HTTPStatus.OK, {"available": bool(ocr_status().get("available"))})
+                self._json(HTTPStatus.OK, {
+                    "available": bool(ocr_status().get("available")),
+                    "pdf_text": ocr.pdf_text_available(),
+                    "ai": llm_config is not None,
+                    "ai_local": llm_config is not None and llm_config.is_local,
+                })
             elif path == "/api/legal-aid":
                 with db.connect() as conn:
                     aid = Repository(conn).legal_aid_office()
@@ -356,10 +417,10 @@ def make_handler(db: Database, trust_proxy: bool = False) -> type[BaseHTTPReques
 
         def do_POST(self) -> None:  # noqa: N802
             """Handle /api/calculate, /api/ics and /api/extract."""
-            if self.path.split("?")[0] == "/api/extract":
-                self._extract()
-                return
             try:
+                if self.path.split("?")[0] == "/api/extract":
+                    self._extract()
+                    return
                 payload = self._read_payload()
                 if self.path == "/api/calculate":
                     self._json(HTTPStatus.OK, result_to_json(self._calculate(payload)))
@@ -385,10 +446,11 @@ class DemoServer(ThreadingHTTPServer):
 
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], db: Database, trust_proxy: bool = False) -> None:
+    def __init__(self, address: tuple[str, int], db: Database, trust_proxy: bool = False,
+                 llm_config: llm.Config | None = None) -> None:
         """Bind to ``address`` and serve requests from ``db``."""
         self.db = db
-        super().__init__(address, make_handler(db, trust_proxy))
+        super().__init__(address, make_handler(db, trust_proxy, llm_config))
 
     def server_close(self) -> None:
         """Close the socket and the database."""
@@ -404,7 +466,8 @@ class DemoServer(ThreadingHTTPServer):
 
 
 def create_server(db_path: Path | None = None, port: int = 8000,
-                  host: str = "127.0.0.1") -> ThreadingHTTPServer:
+                  host: str = "127.0.0.1",
+                  llm_config: llm.Config | None = None) -> ThreadingHTTPServer:
     """Create (but do not start) the server.
 
     Args:
@@ -413,13 +476,15 @@ def create_server(db_path: Path | None = None, port: int = 8000,
         port: TCP port; ``0`` picks a free port (used by tests).
         host: ``127.0.0.1`` (default, this computer only) or ``0.0.0.0`` when deployed
             behind a hosting provider; then ``X-Forwarded-For`` is trusted for rate limits.
+        llm_config: Language model service for the optional explanation (off by default).
 
     Raises:
         DatabaseUnavailable: If ``db_path`` cannot be opened or created.
     """
     db = Database(db_path)
     try:
-        return DemoServer((host, port), db, trust_proxy=host != "127.0.0.1")
+        return DemoServer((host, port), db, trust_proxy=host != "127.0.0.1",
+                          llm_config=llm_config)
     except BaseException:
         db.close()
         raise
@@ -428,7 +493,11 @@ def create_server(db_path: Path | None = None, port: int = 8000,
 def serve(db_path: Path | None = None, port: int = 8000, host: str = "127.0.0.1") -> None:
     """Run the server until Ctrl+C."""
     try:
-        server = create_server(db_path, port, host)
+        llm_config = llm.load_config()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    try:
+        server = create_server(db_path, port, host, llm_config)
     except DatabaseUnavailable as exc:
         raise SystemExit(str(exc)) from exc
     except OSError as exc:
@@ -439,6 +508,14 @@ def serve(db_path: Path | None = None, port: int = 8000, host: str = "127.0.0.1"
     print(f"Veri tabanı: {where}")
     status = ocr.ocr_status()
     print("Belge okuma (OCR): " + ("açık" if status["available"] else f"kapalı ({status['reason']})"))
+    if not status["available"] and ocr.pdf_text_available():
+        print("Metin katmanlı PDF okuma açık. Fotoğraf ve taranmış PDF için Türkçe OCR gerekli.")
+    if llm_config is None:
+        print("Dil modeli: kapalı (LLM_BASE_URL ve LLM_MODEL tanımlı değil)")
+    else:
+        place = "yerel" if llm_config.is_local else "dış servis"
+        effort = f", efor {llm_config.effort}" if llm_config.effort else ""
+        print(f"Dil modeli: açık ({llm_config.model}{effort}, {place})")
     shown = "127.0.0.1" if host in ("127.0.0.1", "0.0.0.0") else host
     print(f"Demo hazır: http://{shown}:{server.server_address[1]}  (durdurmak için Ctrl+C)", flush=True)
     try:

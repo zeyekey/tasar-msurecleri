@@ -310,6 +310,8 @@ class Doc:
         t = self.d.add_table(rows=len(rows), cols=len(rows[0]))
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         t.autofit = False
+        for col, width in zip(t.columns, widths_cm):
+            col.width = Cm(width)  # the grid too: LibreOffice and Google Docs ignore cell widths
         table_borders(t)
         for i, row in enumerate(rows):
             tr = t.rows[i]

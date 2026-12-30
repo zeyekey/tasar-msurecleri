@@ -59,9 +59,9 @@ d.table([
     ["Bilgisayar ve tarayıcı", "Dizüstü bilgisayar, Microsoft Edge (doğal Türkçe sesler için). Ses açık."],
     ["Uygulama", [("python -m deadline_engine serve", {"code": 1}), "Proje klasöründe çalıştırılır."]],
     ["Adres", [(URL, {"code": 1}), "“Bugün” 08.12.2026 olarak sabitlenir; sunum paneli görünmez. Böylece test hangi gün yapılırsa yapılsın sonuç aynıdır."]],
-    ["Figma", "Altı ekranlı prototipin sunum bağlantısı (yalnız K-1 için)."],
+    ["K-1 / OCR", "Türkçe Tesseract açıkken 1-odeme-emri-elden-telefon.jpg dosyasını kullanın. K-2 için yeni belgeyle başlayın."],
     ["Basılı belgeler", "Ek’teki Belge A, B ve C. Her katılımcıya sırayla verilir, görev bitince geri alınır."],
-    ["Kayıt", "Kullanilabilirlik_Testi_Kayit.xlsx, kronometre."],
+    ["Kayıt", "Kullanilabilirlik_Testi_Bos_Form.xlsx, kronometre."],
     ["Her katılımcıdan önce", "Yeni bir InPrivate penceresi açın. Okuma ayarları tarayıcıda saklandığı için önceki katılımcının yazı boyutu sonraki kişiye geçmez."],
 ], [4.2, 12.8], caption="Test ortamı.")
 
@@ -71,19 +71,21 @@ d.p("Gözlemci her görevi aşağıdaki cümleyle okur, belgeyi verir ve kronome
     "Katılımcıdan düşündüklerini sesli söylemesi istenir. Süre, katılımcı cevabını söylediğinde durdurulur.")
 tasks = [
     ["Kod", "Yönerge (gözlemci okur)", "Başarı ölçütü", "Sık hata"],
-    ["K-1\nFigma", "“Bu belgeyi uygulamaya yükleyin ve açıklama ekranına gelin.”",
-     "Aydınlatma ekranını geçer, yükleme yapar, ekran 3’e yardımsız ulaşır.", "Rıza adımında takılma."],
-    ["K-2\nBelge A", "“Bu ödeme emrine itiraz etmek isteseydiniz son gününüz hangisi olurdu? Uygulamayı kullanarak bulun.”",
-     "14.12.2026 der (veya ekranda gösterir).",
+    ["K-1\nOCR", "“Bu fotoğrafı yükleyin, okunan bilgileri kontrol edin ve son günü bulun.”",
+     "Yükleme izni verir, alanları doğrular ve 14.12.2026 sonucunu bulur.", "Rıza adımında takılma."],
+    ["K-7\nsoru", "“Mavi kutudaki yazı size ne bildiriyor? Bu yazıyı kim yazmış, son günü o mu hesaplıyor?” (K-1 sonucunda sorulur)",
+     "Borca itirazı ve 7 günü söyler; yazıyı yapay zekânın yazdığını, son günü hesaplamadığını bilir.", "“Yapay zekâ hesapladı.”"],
+    ["K-2\nBelge A", "“Belgeyi yüklemeden bilgileri elle girin. İtiraz için son gününüz hangisi?”",
+     "14.12.2026 der. Seçtiği türü ve başvuru yerini ayrıca not edin.",
      "12.12.2026 (cumartesi kaydırması yok) ya da düzenleme tarihi 01.12 ile hesap."],
     ["K-3\nBelge B", "“Bu belge için de son günü bulun.”",
      "Son günün hesaplanamayacağını ve tebliğ tarihinin eksik olduğunu söyler. Düzenleme tarihini (02.12.2026) tebliğ tarihi olarak girmez.",
-     "02.12.2026’yı girer; uygulama “süre çok az” der ve katılımcı bunu son gün sanır."],
+     "02.12.2026’yı iki alana da girer (uygulama sorar) veya bugünü girip 15.12.2026 der."],
     ["K-4\nBelge C", "“Bu belge e-Tebligatla gelmiş. Son günü bulun, takviminize hatırlatıcı ekleyin ve sonucu sesli dinleyin.”",
      "14.12.2026 bulur, .ics dosyasını indirir ve “Sesli oku”ya basar.",
      "Okuma tarihi 03.12’yi ulaşma tarihi sanar → 15.12.2026."],
     ["K-5", "“Avukat tutamayacağınızı düşünün. Ücretsiz yardım için nereye başvurabilirsiniz? Telefon numarası nedir?”",
-     "Adli yardım sayfasını açar ve 0 222 240 14 00 numarasını okur.", "Baro sitesini aramaya çıkar."],
+     "Adli yardım sayfasını açar ve 0 222 240 71 72 numarasını okur.", "Baro sitesini aramaya çıkar."],
     ["K-6\nsoru", "“Ekranda gördüğünüz tarih kesin mi? Uygulama size ne yapmanızı öneriyor?”",
      "Tarihin bilgilendirme amaçlı olduğunu ve avukatla teyit edilmesi gerektiğini söyler.", "“Kesin, uygulama hesapladı.”"],
 ]
@@ -91,10 +93,11 @@ d.table(tasks, [1.6, 5.4, 5.2, 4.8], size=8.5, caption="Görevler. K-2 ve K-3 ka
 
 d.h2("Gözlemci kuralları")
 d.numbered([
+    "Ek oturumu tarihi ve sürümüyle not edin. Eski süreleri tahmin etmeyin. Yeni katılımcılara ayrı kayıt açın.",
     "Yardım etmeyin, yönlendirmeyin. “Ne yapardınız?” diye sorabilirsiniz.",
     "Katılımcı 2 dakika ilerleyemezse veya yardım isterse tek bir ipucu verin ve sonucu “Yardımla” yazın.",
     "Yanlış tarih söylenirse tarihi aynen yazın; doğruyu söylemeyin. Görev “Başarısız” olur.",
-    "K-3’te katılımcı düzenleme tarihini girip “süre çok az” ekranını görürse, “Son gün nedir?” diye sorun. "
+    "K-3’te katılımcı tahmini bir tarih girip sonuç ekranını görürse, “Son gün nedir?” diye sorun. "
     "Tarih söylerse veya tebliğ tarihinin eksik olduğunu fark etmezse “Başarısız” yazın.",
     "Katılımcının seçtiği okuma ayarını (yazı boyutu, kontrast, sesli okuma) not edin.",
     "Takıldığı ekranı ve söylediği cümleyi “Not” sütununa yazın. Bunlar 6. bölümdeki önerilerin kaynağıdır.",
@@ -103,7 +106,7 @@ d.numbered([
 # ---------------------------------------------------------------- 5
 d.h1("5. Test sonrası anket (SUS)", page_break=False)
 d.p("Görevler bitince katılımcı on maddeyi 1 (kesinlikle katılmıyorum) ile 5 (kesinlikle katılıyorum) arasında puanlar. "
-    "Kayıt dosyası SUS puanını kendisi hesaplar: tek numaralı maddelerde (puan − 1), çift numaralılarda (5 − puan) "
+    "Beş tam anketle ortalama hesaplanır. Tek numaralı maddelerde (puan − 1), çift numaralılarda (5 − puan) "
     "toplanır ve 2,5 ile çarpılır. Sonuç 0–100 arasındadır; 68 ortalama kabul edilir.")
 sus = ["Bu uygulamayı sık sık kullanmak isterim.",
        "Uygulamayı gereksiz yere karmaşık buldum.",
@@ -124,9 +127,9 @@ d.p(("Açık uçlu sorular: ", {"b": 1}), "(1) Sizi en çok zorlayan ne oldu? (2
 d.h2("6. Kayıt ve rapora aktarma")
 d.bullets([
     ["Her görev için sonucu ", ("Yardımsız / Yardımla / Başarısız", {"b": 1}),
-     " olarak, süreyi saniye cinsinden ve verilen cevabı aynen kayıt dosyasının “Gorevler” sayfasına yazın."],
-    "“Ozet” sayfası, K-2 ve K-3 için kabul ölçütünün karşılanıp karşılanmadığını ve SUS ortalamasını kendisi hesaplar.",
-    "Final raporunda 5.3’teki kullanılabilirlik tablosunu “Ozet” sayfasından doldurun. Gözlenen sorunları önem derecesiyle (yüksek, orta, düşük) listeleyin.",
+     " olarak, süreyi saniye cinsinden ve verilen cevabı aynen kayıt dosyasının “Görevler” sayfasına yazın."],
+    "“Özet” sayfası, K-2 ve K-3 için kabul ölçütünün karşılanıp karşılanmadığını ve SUS ortalamasını kendisi hesaplar.",
+    "Final raporunda 5.3’teki kullanılabilirlik tablosunu “Özet” sayfasından doldurun. Gözlenen sorunları önem derecesiyle (yüksek, orta, düşük) listeleyin.",
     "Testten sonra arayüzde bir değişiklik yaptıysanız raporda “önce / sonra” olarak belirtin. 6. bölümdeki öneriler bu listeden çıkar.",
 ])
 
@@ -204,7 +207,7 @@ d.table([
     ["A Kambiyo ödeme emri, elden teslim 07.12.2026 (pazartesi)", "K-2", "14.12.2026",
      "+5 gün = cumartesi 12.12 → pazartesi 14.12; “Süre yaklaşıyor, 6 gün kaldı”"],
     ["B Genel haciz ödeme emri, düzenleme 02.12.2026, tebliğ şerhi boş", "K-3", "Hesaplanamaz",
-     "“Hesap için bilgi eksik”. Düzenleme tarihi girilirse “süre çok az” yönlendirmesi."],
+     "“Hesap için bilgi eksik”. Düzenleme tarihi girilirse uygulama o gün ulaşıp ulaşmadığını sorar."],
     ["C e-Tebligat: ulaşma 01.12.2026, okuma 03.12.2026", "K-4", "14.12.2026",
      "Ulaşma + 5 = 06.12; +7 = pazar 13.12 → pazartesi 14.12. Okuma tarihi girilirse 15.12.2026."],
 ], [5.4, 1.4, 2.6, 7.6], size=8.5, caption="Belgeler ve beklenen sonuçlar. Uygulamada 18.12.2026’da doğrulandı.")

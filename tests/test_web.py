@@ -81,8 +81,8 @@ def test_t69_legal_aid_api(base_url: str) -> None:
     assert data["name"] == "Eskişehir Barosu Adli Yardım Bürosu"
     assert data["city"] == "Eskişehir"
     assert data["location"] == "Eskişehir Adalet Sarayı, Z-27 no'lu oda"
-    assert data["phone"] == "0 222 240 14 00"
-    assert data["email"] == "bilgi@eskisehirbarosu.org.tr"
+    assert data["phone"] == "0 222 240 71 72"
+    assert data["email"] == "adliyardim@eskisehirbarosu.org.tr"
     assert data["url"].startswith("https://eskisehirbarosu.org.tr/")
 
 

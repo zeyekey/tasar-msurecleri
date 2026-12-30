@@ -7,3 +7,5 @@ htmlcov/
 *.ics
 # Office lock files
 ~$*
+# secrets
+.env

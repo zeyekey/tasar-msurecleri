@@ -1,0 +1,30 @@
+# 29.12.2026 | Linux | Python 3.13.18
+# Yerel HTTP testi. Yalnızca kurgusal örnekler kullanıldı.
+# İnsan katılımcı veya fotoğraf okuma içermez.
+# python -m unittest discover -s tests -p test_scenarios.py -v
+
+test_s01_missing_service_date (test_scenarios.DemoScenarios.test_s01_missing_service_date)
+S01 | Belge B | Sadece düzenleme tarihi ile sonuç ve takvim üretilmemeli. ... POST /api/calculate -> 200
+POST /api/ics -> 409
+ok
+test_s02_electronic_arrival (test_scenarios.DemoScenarios.test_s02_electronic_arrival)
+S02 | Belge C | 1 Aralık geliş, 3 Aralık okuma, 14 Aralık takvim ve iki alarm. ... POST /api/calculate -> 200
+POST /api/ics -> 200
+ok
+test_s03_appeal_text (test_scenarios.DemoScenarios.test_s03_appeal_text)
+S03 | İstinaf | Dilekçenin verilebildiği iki yer ve inceleme mercii ayırt edilmeli. ... POST /api/calculate -> 200
+POST /api/ics -> 200
+ok
+test_s04_same_day_different_rules (test_scenarios.DemoScenarios.test_s04_same_day_different_rules)
+S04 | Belge A | 7 Aralık girişinde iki tür aynı güne ulaşıyor, gerekçeleri farklı. ... POST /api/calculate -> 200
+POST /api/calculate -> 200
+ok
+test_s05_half_day_notice (test_scenarios.DemoScenarios.test_s05_half_day_notice)
+S05 | 28 Ekim | Saat 13.00 uyarısı hem sunucu yanıtında hem takvimde kalmalı. ... POST /api/calculate -> 200
+POST /api/ics -> 200
+ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.514s
+
+OK

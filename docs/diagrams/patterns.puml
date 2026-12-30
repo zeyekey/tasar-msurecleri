@@ -35,7 +35,10 @@ package "Chain of Responsibility: ön kontroller (checks.py)" {
   class "7 SuspiciousYearCheck" as C7 {
     FG-06 → yılı doğrulat
   }
-  class "8 ConfirmationCheck" as C8 {
+  class "8 IssueDateConflictCheck" as C8 {
+    SG-UYR-02, FG-06 → tarihleri doğrulat
+  }
+  class "9 ConfirmationCheck" as C9 {
     FG-07 → onay iste
   }
 }
@@ -57,6 +60,7 @@ package "Strategy: tebliğ şekli (notification.py)" {
   }
 }
 
+PreCheck <|-- C9
 PreCheck <|-- C8
 PreCheck <|-- C7
 PreCheck <|-- C6

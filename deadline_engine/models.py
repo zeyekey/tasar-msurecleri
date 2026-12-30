@@ -45,13 +45,17 @@ class CaseInput:
         event_date: Date of the event that starts the period for the given method
             (delivery date, arrival at the e-address, or affixing date). ``None`` if missing.
         user_confirmed: The user confirmed type, method and date (FG-07).
-        issue_date: Date the document was drawn up. Shown to the user but never used
-            as the start of a period (SG-UYR-02).
+        issue_date: Date the document was drawn up. Never used as the start of a period
+            (SG-UYR-02); only compared with ``event_date`` to catch mixed-up dates.
         read_date: e-Tebligat read date; informational only (SG-SÜR-07).
         year_reconfirmed: The user re-confirmed a date whose year looked suspicious (FG-06).
+        same_day_confirmed: The user confirmed that the document was served on the day it
+            was issued (SG-UYR-02).
         unreadable_fields: Names of fields OCR could not read (SG-UYR-07).
         irregular_notification_suspected: Possible irregular service (SG-UYR-05).
         user_asks_strategy: The user asks what to do rather than what the document says.
+        excluded_civil_case: The judgment is final, or the case is also heard during the
+            judicial recess (HMK art. 103). Neither is calculated (SG-UYR-06).
     """
 
     document_type: DocumentType
@@ -64,6 +68,11 @@ class CaseInput:
     unreadable_fields: tuple[str, ...] = ()
     irregular_notification_suspected: bool = False
     user_asks_strategy: bool = False
+    excluded_civil_case: bool = False
+    # Optional evidence from the upload. No text or image is needed for calculation.
+    document_period_days: int | None = None
+    extraction_issue: str | None = None
+    same_day_confirmed: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,4 +146,5 @@ class DeadlineResult:
     office_deadline: str | None = None
     electronic_deadline: str | None = None
     warning: str | None = None
+    urgent_notice: str | None = None  # set when very few days are left (SG-UYR-05)
     legal_aid: LegalAidOffice | None = None

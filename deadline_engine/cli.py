@@ -43,6 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_calc.add_argument("--issue-date", help="ISO date the document was drawn up (never used as start)")
     p_calc.add_argument("--read-date", help="e-Tebligat read date (informational)")
     p_calc.add_argument("--confirmed", action="store_true", help="the user confirmed all fields")
+    p_calc.add_argument("--same-day-confirmed", action="store_true",
+                        help="the user confirmed service on the issue date")
     p_calc.add_argument("--today", default=date.today().isoformat(), help="ISO date of 'today'")
     p_calc.add_argument("--ics", type=Path, help="write an .ics reminder to this path")
 
@@ -82,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         user_confirmed=args.confirmed,
         issue_date=_parse_date(args.issue_date),
         read_date=_parse_date(args.read_date),
+        same_day_confirmed=args.same_day_confirmed,
     )
     result = engine.calculate(case, today=date.fromisoformat(args.today))
 
@@ -97,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Not       : {line}")
         print(f"Kural     : {result.rule.code} ({result.rule.legal_basis}), "
               f"sürüm {result.rule.rule_set_version}")
+        if result.urgent_notice:
+            print(f"ACİL      : {result.urgent_notice}")
         print(f"Uyarı     : {result.warning}")
         if args.ics:
             args.ics.write_text(build_ics(result), encoding="utf-8", newline="")

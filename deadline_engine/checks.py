@@ -57,16 +57,28 @@ class DocumentTypeCheck(PreCheck):
     """FG-16 and SG-UYR-06: the type is unknown or out of scope."""
 
     def check(self, case: CaseInput, today: date) -> DeadlineResult | None:
+        if case.extraction_issue == "CONFLICTING_EVIDENCE":
+            return DeadlineResult(
+                Status.REFER, ["FG-16", "CONFLICTING_EVIDENCE"],
+                "Belgedeki başlık, form numarası veya süre bilgileri çelişiyor. "
+                "Son gün hesaplanmadı. Belgeyi bir avukatla kontrol edin.",
+            )
         if case.document_type is DocumentType.UNKNOWN:
             return DeadlineResult(
                 Status.REFER, ["FG-16"],
                 "Takip veya belge türü belirlenemedi. Son gün gösterilmiyor.",
             )
-        if case.document_type is DocumentType.OUT_OF_SCOPE:
+        if case.document_type is DocumentType.OUT_OF_SCOPE or case.extraction_issue == "OUT_OF_SCOPE":
             return DeadlineResult(
                 Status.REFER, ["SG-UYR-06"],
                 "Bu belge türü için son gün hesaplanmıyor. Belgedeki süreyi bir avukatla "
                 "veya Adli Yardım Bürosu ile teyit edin.",
+            )
+        if case.document_type is DocumentType.CIVIL_JUDGMENT and case.excluded_civil_case:
+            return DeadlineResult(
+                Status.REFER, ["SG-UYR-06", "EXCLUDED_CIVIL_CASE"],
+                "Kesin kararlar ve adli tatilde de görülen işler için son gün hesaplanmıyor. "
+                "Belgedeki süreyi bir avukatla veya Adli Yardım Bürosu ile teyit edin.",
             )
         return None
 
@@ -105,8 +117,8 @@ class EventDatePresentCheck(PreCheck):
         reasons = ["SG-UYR-01"] + (["SG-UYR-02"] if case.issue_date else [])
         return DeadlineResult(
             Status.NEEDS_INPUT, reasons,
-            "Belgede tebliğ ile ilgili tarih bulunamadı. Düzenleme tarihi süreyi "
-            "başlatmaz. Tebliğ tarihini biliyorsanız girin.",
+            "Tebliğ tarihi eksik olduğu için son gün hesaplanamıyor. Düzenleme tarihi "
+            "süreyi başlatmaz. Tebliğ tarihini biliyorsanız girin.",
         )
 
 
@@ -136,6 +148,33 @@ class SuspiciousYearCheck(PreCheck):
         )
 
 
+class IssueDateConflictCheck(PreCheck):
+    """SG-UYR-02, FG-06: the service date looks like the issue date or precedes it.
+
+    A document cannot be served before it is drawn up, so that case never gets a date.
+    Service on the same day is possible but rare, so the user must confirm it.
+    """
+
+    def check(self, case: CaseInput, today: date) -> DeadlineResult | None:
+        assert case.event_date is not None
+        if case.issue_date is None or case.event_date > case.issue_date:
+            return None
+        if case.event_date < case.issue_date:
+            return DeadlineResult(
+                Status.NEEDS_INPUT, ["SG-UYR-02", "FG-06", "EVENT_BEFORE_ISSUE"],
+                "Girdiğiniz tebliğ tarihi, belgenin düzenleme tarihinden önce. Belge "
+                "yazılmadan size ulaşmış olamaz. Lütfen iki tarihi de kontrol edin.",
+            )
+        if case.same_day_confirmed:
+            return None
+        return DeadlineResult(
+            Status.NEEDS_INPUT, ["SG-UYR-02", "SAME_AS_ISSUE_DATE"],
+            "Tebliğ tarihi ile düzenleme tarihi aynı gün girildi. Düzenleme tarihi süreyi "
+            "başlatmaz. Belge size gerçekten o gün mü ulaştı? Emin değilseniz bilgileri "
+            "düzeltin ve “Bu tarihi bilmiyorum” seçeneğini işaretleyin.",
+        )
+
+
 class ConfirmationCheck(PreCheck):
     """FG-07: type, method and date must be confirmed by the user."""
 
@@ -157,5 +196,6 @@ def build_pre_check_chain() -> PreCheck:
          .then(EventDatePresentCheck())
          .then(FutureDateCheck())
          .then(SuspiciousYearCheck())
+         .then(IssueDateConflictCheck())
          .then(ConfirmationCheck()))
     return head

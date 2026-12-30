@@ -49,6 +49,11 @@ def build_ics(result: DeadlineResult, now: datetime | None = None) -> str:
     uid = f"{day:%Y%m%d}-{uuid.uuid4().hex}@hukuk-asistani.local"
     summary = f"Son gün: {result.rule.action}"
     description = f"{result.message}\n{result.warning or ''}"
+    if "HALF_DAY_LAST_DAY" in result.reasons:
+        # Keep the same half-day notice after the user leaves the app.
+        # The summary is also used as the text of both display alarms.
+        summary = "Yarım gün uyarısı · " + summary
+        description += "\n" + "\n".join(result.adjustments)
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",

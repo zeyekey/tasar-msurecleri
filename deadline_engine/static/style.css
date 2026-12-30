@@ -139,6 +139,7 @@ body.contrast .urgency-pill { color: #000; }
 .facts li b { display: block; font-size: .82rem; color: var(--muted); font-weight: 600; }
 .note { border-radius: 8px; padding: 14px; margin-top: 18px; font-size: .92rem; }
 .note.warn { background: var(--warn-bg); border: 1px solid var(--warn); }
+.note.urgent { background: var(--refer-bg); border: 2px solid var(--u-red); }
 .note.info { background: var(--soft); border: 1px solid var(--line); }
 .trace { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .75rem; color: var(--muted); }
 
@@ -229,3 +230,16 @@ body.contrast .st-OK .status-head { background: #000; }
 .upload-status q, .from-doc q { font-style: italic; }
 .from-doc { font-size: .84rem; color: var(--ok); margin: 6px 0 0; }
 .from-doc.uncertain { color: var(--warn); }
+
+/* Plain-language explanation on the result page: highlighted, and labelled in text too. */
+.ai-card { margin: 18px 0; padding: 16px 18px; border: 2px solid #2456c7; border-left-width: 8px;
+  border-radius: 8px; background: #e8f0ff; color: #14213d; }
+.ai-card h3 { margin: 0 0 8px; font-size: 1.1rem; }
+.ai-card p { margin: 8px 0 0; }
+.ai-card .ai-text { font-size: 1.1rem; font-weight: 600; line-height: 1.5; }
+.ai-card .hint { color: #4a5260; }
+.ai-tag { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #1d3f94; color: #fff;
+  font-size: .75rem; font-weight: 600; vertical-align: middle; }
+body.contrast .ai-card { background: #000; color: #fff; border-color: #ffd400; }
+body.contrast .ai-card .hint { color: #e8e8e8; }
+body.contrast .ai-tag { background: #ffd400; color: #000; }

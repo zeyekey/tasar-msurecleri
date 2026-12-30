@@ -2,6 +2,7 @@
 
 usage: shots.py [OUT_DIR]   (starts its own demo server on a free port; needs Playwright)
 """
+import os
 import sys
 import threading
 from pathlib import Path
@@ -39,7 +40,7 @@ def snap(page, name, full=True):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH"))
     ctx = browser.new_context(viewport={"width": 1200, "height": 900}, device_scale_factor=1.5, locale="tr-TR")
     page = ctx.new_page()
 
@@ -52,8 +53,9 @@ with sync_playwright() as p:
     page.wait_for_selector("#step3:not([hidden])")
     snap(page, "03_sonuc_istinaf_adli_tatil")
 
-    scenario(page, "T-01 Ödeme emri")
+    scenario(page, "T-01 Ödeme emri", confirm=False)
     page.fill("#today", "2026-12-10")
+    page.check("#confirmed")
     page.get_by_role("button", name="Son günü hesapla").click()
     page.wait_for_selector("#step3:not([hidden])")
     snap(page, "04_sonuc_sure_yaklasiyor")
@@ -79,6 +81,32 @@ with sync_playwright() as p:
     page.get_by_text("Yüksek kontrast (siyah zemin, sarı yazı)").click()
     snap(page, "08_buyuk_yazi_yuksek_kontrast", full=False)
     page.evaluate("localStorage.clear()")
+
+    # Explanation box. A local stand-in returns a fixed text: this shows the layout, not a model's answer.
+    fixed = {"status": "ok", "reason": "", "explanation":
+             "Bu belge bir ödeme emridir. Belge, borca 7 gün içinde itiraz edebileceğinizi bildiriyor.",
+             "source_sentence": "Borca itirazınızı 7 gün içinde bildirebilirsiniz."}
+
+    def with_ai(route):
+        data = route.fetch().json()
+        data.update({"ai": True, "ai_local": True} if "ocr-status" in route.request.url else {"ai": fixed})
+        route.fulfill(json=data)
+
+    page.route("**/api/ocr-status", with_ai)
+    page.route("**/api/extract*", with_ai)
+    page.goto(BASE + "/?today=2026-12-02")
+    page.get_by_role("button", name="Başla").click()
+    page.check("#ocr-consent")
+    page.check("#ai-consent")
+    page.set_input_files("#doc-file", str(REPO / "docs" / "ornek-belgeler" / "6-genel-haciz.pdf"))
+    page.wait_for_selector("#ai-box:not([hidden])")
+    page.check("#confirmed")
+    page.click("#calculate")
+    page.wait_for_selector(".ai-card")
+    page.wait_for_timeout(300)
+    page.locator("#step3").screenshot(path=str(OUT / "10_belge_ne_diyor.png"))
+    print("saved 10_belge_ne_diyor")
+    page.unroute_all()
 
     mob = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="tr-TR")
     m = mob.new_page()
